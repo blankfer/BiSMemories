@@ -116,7 +116,7 @@ H.ok(NS.firstRun == "new" and _G.BiSMemoriesDB.sound == false, "the suite's firs
 for k, v in pairs(NS.WAS) do _G.BiSMemoriesDB[k] = v end
 
 H.section("embedded libs are canon (drift fences)")
-H.eq(_G.LibBiSComm.MINOR, 20, "LibBiSComm minor 20")
+H.eq(_G.LibBiSComm.MINOR, 21, "LibBiSComm minor 21")
 local function listed(rel) for _, f in ipairs(FILES) do if f == rel then return true end end return false end
 H.ok(listed("Libs/BiSTheme/Console.lua"), "TOC lists the Console embed")
 H.ok(listed("Libs/LibBiSComm-1.0/LibBiSComm-1.0.lua"), "TOC lists the comm embed")
