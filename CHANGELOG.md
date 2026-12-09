@@ -1,5 +1,9 @@
 # BiSMemories
 
+## 1.2.1
+
+- **Shares the new raid loot recorder's notes** (the BiS library every BiS addon carries). No BiS addon sends where you are any more.
+
 ## 1.2.0
 
 - **Pictures are no longer washed out with HDR on.** If you play with the game's HDR output on, BiS> Memories turns it off for the instant of each picture and back on as soon as the picture is saved. It does nothing if you don't use HDR, and `/bism hdr` (or "HDR-safe pictures" in the options) switches it off. ([emilien-puget](https://github.com/emilien-puget))
