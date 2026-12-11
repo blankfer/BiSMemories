@@ -21,7 +21,7 @@ local function now() return (time and time()) or 0 end
 ---------------------------------------------------------------- on this day --
 
 -- which memory a day is best remembered by, when it has several
-M.RANK = { boss = 1, levelup = 2, first = 3, exalted = 4, achievement = 5, loot = 6, gamba = 7, group = 8,
+M.RANK = { boss = 1, classquest = 1.5, levelup = 2, first = 3, exalted = 4, achievement = 5, loot = 6, gamba = 7, group = 8,
            zone = 9, duel = 10, death = 11, manual = 12, candid = 13 }
 
 --- How long ago, in words, when `at` falls on the same calendar day as `t` (same day and month in an

@@ -85,13 +85,13 @@ function L.Rgb(name) return hex3(L.COLOUR[name] or name) end
 
 -- a flight's code by the memory's kind, its remark, the kind on the ticket's stub
 L.CODE = { boss = "BOS", levelup = "LVL", zone = "PLC", loot = "LOT", death = "DTH", achievement = "ACH", exalted = "REP",
-           first = "FST", gamba = "GMB", group = "GRP", duel = "DUL", candid = "CND", manual = "MAN" }
+           first = "FST", gamba = "GMB", group = "GRP", duel = "DUL", candid = "CND", manual = "MAN", classquest = "CLS" }
 L.REMARK = { levelup = "ON TIME", zone = "ARRIVED", loot = "CARGO", death = "CANCELLED", achievement = "LANDED",
              exalted = "VIP", first = "MAIDEN", gamba = "JACKPOT", group = "ALL ABOARD", duel = "VICTORY",
-             candid = "SCENIC", manual = "CHARTER" }
+             candid = "SCENIC", manual = "CHARTER", classquest = "LEGEND" }
 L.KIND = { boss = "BOSS", levelup = "LEVEL UP", zone = "NEW PLACE", loot = "LOOT", death = "DEATH", achievement = "ACHIEVED",
            exalted = "EXALTED", first = "FIRST", gamba = "GAMBA", group = "GROUP", duel = "DUEL", candid = "CANDID",
-           manual = "BY HAND" }
+           manual = "BY HAND", classquest = "CLASS QUEST" }
 
 local function px(n) return n * L.U end
 

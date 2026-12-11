@@ -49,8 +49,9 @@ local function cap(s) s = tostring(s or "") return s:sub(1, 1):upper() .. s:sub(
 A.PIC = { boss = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull", death = "Interface\\Icons\\Ability_Rogue_FeignDeath",
     zone = "Interface\\Icons\\INV_Misc_Map_01", gamba = "Interface\\Icons\\INV_Misc_Coin_01", first = "Interface\\Icons\\Ability_Mount_RidingHorse",
     duel = "Interface\\Icons\\Ability_DualWield", loot = "Interface\\Icons\\INV_Misc_Bag_10", achievement = "Interface\\Icons\\INV_Misc_Note_01",
-    exalted = "Interface\\Icons\\INV_Misc_Note_01" }
-A.TINT = { boss = "gold", death = "warn", levelup = "good", loot = "epic", first = "accent", gamba = "gold", group = "accent", achievement = "gold", exalted = "good" }
+    exalted = "Interface\\Icons\\INV_Misc_Note_01", classquest = "Interface\\Icons\\INV_Misc_Book_09" }
+A.TINT = { boss = "gold", death = "warn", levelup = "good", loot = "epic", first = "accent", gamba = "gold", group = "accent", achievement = "gold", exalted = "good",
+           classquest = "epic" }
 
 local function entries()
     local J = ns.J

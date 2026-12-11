@@ -21,7 +21,7 @@ MV.TILE = 256
 MV.DOT = 8
 -- a dot's colour by kind (BiSTheme's names)
 MV.COLOUR = { boss = "warn", levelup = "good", loot = "gold", death = "muted", first = "accent", exalted = "gold",
-              achievement = "gold", zone = "ink2", group = "good", gamba = "gold" }
+              achievement = "gold", zone = "ink2", group = "good", gamba = "gold", classquest = "accent" }
 
 local function hidden(v)
   if v == nil or not issecretvalue then return false end
