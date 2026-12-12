@@ -987,7 +987,7 @@ function J.PlateFor(e, who)
   if type(e) ~= "table" then return nil end
   local you = tostring(e.char or ""):match("^[^%-]+")
   if e.reason == "boss" then
-    if who == "you" then return you and you ~= "" and { name = you, fell = false, word = "STANDING" } or nil end
+    if who == "you" then return you and you ~= "" and { name = you, fell = false, word = "STANDING", cls = e.class } or nil end
     local boss = M.BossName(e)
     return boss and { name = boss, fell = true, word = "DEFEATED", boss = true } or nil
   elseif e.reason == "death" then
@@ -1012,6 +1012,8 @@ local function plate(parent)
   pl.well:SetPoint("BOTTOMLEFT", 1, 1)
   pl.well:SetSize(J.PLATE_W - 2, J.PLATE_BAR - 2)
   pl.well:SetColorTexture(J.Glass("black"))
+  pl.fill = pl:CreateTexture(nil, "OVERLAY", nil, 1)       -- (12 Dec, Arn: "fill our name plate with our class color")
+  pl.fill:SetAllPoints(pl.well)
   pl.skull = pl:CreateTexture(nil, "OVERLAY", nil, 2)
   pl.skull:SetSize(J.PLATE_BAR + 4, J.PLATE_BAR + 4)
   pl.skull:SetPoint("CENTER", pl.edge, "LEFT", 0, 0)
@@ -1033,6 +1035,16 @@ function J.Plates(e, p)
       pl.edge:SetColorTexture(J.Glass(s.fell and "red" or "dim"))
       pl.word:SetText(s.fell and ("0% - " .. s.word) or s.word)
       pl.word:SetTextColor(J.Glass(s.fell and "red" or "dim"))
+      -- standing, of a known class: the bar filled in the class's colour (who you are, not your health), the word dark on it
+      local c = not s.fell and s.cls and type(_G.RAID_CLASS_COLORS) == "table" and _G.RAID_CLASS_COLORS[s.cls]
+      if type(c) == "table" and tonumber(c.r) then
+        pl.fill:SetColorTexture(c.r, c.g, c.b)
+        pl.fill:Show()
+        pl.edge:SetColorTexture(c.r, c.g, c.b)
+        pl.word:SetTextColor(J.Glass("black"))
+      else
+        pl.fill:Hide()
+      end
       pl:ClearAllPoints()
       pl:SetPoint("BOTTOM", m, "BOTTOM", 0, J.PLATE_FLOOR)
       pl.state = s

@@ -1799,6 +1799,23 @@ end
     H.ok(yw == "STANDING" and not pl.you.skull:IsShown(), "you: STANDING, no skull, no number", yw)
     local r, g = pl.them.edge._color and pl.them.edge._color[1], pl.them.edge._color and pl.them.edge._color[2]
     H.ok(r and r > 0.8 and g < 0.4, "the fallen one's bar is red")
+    -- yours filled in your class's colour (Arn, 12 Dec), the word dark on it; the boss's never filled
+    H.ok(not pl.you.fill:IsShown(), "a note with no class: no fill (nothing guessed)")
+    local keepRC, druid = _G.RAID_CLASS_COLORS, {}
+    for k, v in pairs(mine) do druid[k] = v end
+    druid.class = "DRUID"
+    _G.RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.49, b = 0.04 } }
+    J.Plates(druid, f.post)
+    local fc = pl.you.fill._color
+    H.ok(pl.you.fill:IsShown() and fc and math.abs(fc[1] - 1) < 0.01 and math.abs(fc[3] - 0.04) < 0.01,
+         "your STANDING bar is filled in your class colour (a druid: orange)")
+    H.ok(pl.you.word._color and pl.you.word._color[1] < 0.1, "with the word dark on it")
+    H.ok(not pl.them.fill:IsShown(), "the fallen boss's bar stays empty")
+    J.Plates({ reason = "death", char = druid.char, class = "DRUID", killer = "Hogger" }, f.post)
+    H.ok(pl.you:IsShown() and strip(pl.you.word._text) == "0% - FALLEN" and not pl.you.fill:IsShown(),
+         "your death: your bar stays empty, class or not")
+    _G.RAID_CLASS_COLORS = keepRC
+    J.Plates(mine, f.post)
     -- at the feet (Arn: over the head overlaps): both plates pinned under their own model, standing or lying
     for _, who in ipairs({ "you", "them" }) do
       local pt = pl[who]._points and pl[who]._points[1]
