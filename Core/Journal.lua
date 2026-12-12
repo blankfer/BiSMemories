@@ -50,6 +50,7 @@ J.DATA = { { "where", "WHERE" }, { "lvl", "LEVEL" }, { "with", "WITH", 42 }, { "
 -- "dead" animation (a corpse lying) - UNVERIFIED on Forever, the death animation (1) where the client says it has
 -- none; the camera stands back J.BOSS_CAM once the model has drawn
 J.LOAD_WAIT, J.LOAD_TRIES = 0.6, 3
+J.SNAP_WAIT = 0.3          -- SNAP: the journal fades out of the picture first (11 Dec 2026)
 J.DEAD, J.BOSS_CAM = 6, 1.5
 local GAP = 3 * 60 * 60             -- seconds of quiet that end a raid night (same rule as the album)
 
@@ -461,6 +462,24 @@ local function build()
   end)
   f.lounge:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   J.Pop(f.lounge, f.lounge.word)
+  -- SNAP (11 Dec 2026, Arn: "maybe in the journal we add a bind a key to snapshot"): the journal steps away, then a
+  -- picture with its note (M.Snapshot). The tooltip names the key, or where to bind one.
+  f.snap = key(f, 70, 26, "SNAP", function()
+    J.Hide()
+    if C_Timer and C_Timer.After then C_Timer.After(J.SNAP_WAIT, M.Snapshot) else M.Snapshot() end
+  end)
+  f.snap:SetPoint("TOPLEFT", f, "TOPLEFT", W - 16 - 30 - 8 - 110 - 8 - 70, -7)
+  f.snap:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText("a snapshot, with its note")
+    GameTooltip:AddLine("where, level, group - written beside the picture for the album", 0.7, 0.7, 0.7)
+    local k = M.SnapKey()
+    GameTooltip:AddLine(k and ("key: " .. k) or "no key yet - Key Bindings > BiS>Keybinds", 0.6, 0.9, 0.6)
+    GameTooltip:Show()
+  end)
+  f.snap:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  J.Pop(f.snap, f.snap.word)
 
   ------------------------------------------------ the keys over the left display: its pages, and whose
   f.tabs = {}

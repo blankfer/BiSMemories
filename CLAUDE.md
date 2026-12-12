@@ -102,7 +102,8 @@ Read ../_bisdev/CLAUDE.md first.
   every character's copy is read too, newest first after the account files (`copyText` unwraps one) - an old copy holds
   notes the account's file has let go; and a picture with no note takes one named 1-3 s before it (`noteFor`,
   `stemAt`: the client writes the file a second after `shotStem` named it). The log holds `keep` = 1000 since (was
-  250; `ns.KeepMore`, stamp `keep1000`). PrintScreen pictures still have no note. THE SHARE PICTURE (11 Dec 2026, Arn
+  250; `ns.KeepMore`, stamp `keep1000`). PrintScreen pictures have no note; THE SNAPSHOT KEY does (`M.Snapshot`, kind
+  manual, detail "manual snapshot"; `Bindings.xml` in BiS>Keybinds; the journal's `f.snap` key; `M.SnapKey`). THE SHARE PICTURE (11 Dec 2026, Arn
   picked looks A + C of three sketches): the lightbox's SHARE opens `#sharebox` - the whole screenshot, never cut, at a
   feed size (`SHARE_SIZES` 4:5 / 1:1 / 16:9 / 9:16), its bands the card (`SHARE_DRAW.pass` boarding pass, `.clean` the
   picture blurred behind white type); `sharePlace` shrinks a 16:9 shot so the card keeps `need`; `shareWords` (names

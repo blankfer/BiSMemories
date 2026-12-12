@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BISMEMORIES_SNAPSHOT" header="BISMEMORIES" category="BiS&gt;Keybinds">
+		BiSMemories_Snapshot()
+	</Binding>
+</Bindings>

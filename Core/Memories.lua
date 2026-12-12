@@ -1552,6 +1552,28 @@ function M.Decide(event, ...)
   return nil, "ignored"
 end
 
+--- THE SNAPSHOT KEY (11 Dec 2026). Arn: "not with default print screen ... we add a bind a key to snapshot so it can
+--- try and do its best on the notes and say it was a manual snapshot". A picture taken with PrintScreen has no note
+--- (the album showed 472 of 2765 with one); this key takes the picture AND writes its note - where, level, group,
+--- gear - as kind "manual" ("By hand"), detail "manual snapshot". Key Bindings > BiS>Keybinds (Bindings.xml), the
+--- journal's SNAP key, `/bism now`. The usual gap between shots holds (a key mashed is one picture).
+M.SNAP_WORD = "manual snapshot"
+M.SNAP_BIND = "BISMEMORIES_SNAPSHOT"
+function M.Snapshot()
+  local e, why = M.Shoot("manual", M.SNAP_WORD)
+  if e then ns.Print("snapshot, with its note - %s", ns.T.text("muted", e.zone or "?"))
+  else ns.Print("no snapshot (%s)", tostring(why)) end
+  return e, why
+end
+--- The key it is bound to, as the game names it ("F11"), or nil.
+function M.SnapKey()
+  local k = GetBindingKey and GetBindingKey(M.SNAP_BIND)
+  return (type(k) == "string" and k ~= "") and k or nil
+end
+_G.BINDING_HEADER_BISMEMORIES = "BiS> Memories"
+_G["BINDING_NAME_" .. M.SNAP_BIND] = "Memories: snapshot (with its note)"
+_G.BiSMemories_Snapshot = function() M.Snapshot() end
+
 --- "BLOCKED" NOTES (13 Nov 2026, a player on a gamepad). The client's "blocked from an action only available to the
 --- Blizzard UI" names the addon, never what was going on (solved.md: breadcrumbs ARE the diagnosis). So when it names
 --- us, keep when, what the client said, the last thing the camera heard, and whether a gamepad was in use - in the
