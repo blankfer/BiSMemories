@@ -1745,6 +1745,8 @@ end
 
   H.section("0.9.0: the journal - list, postcard, map, year")
   local J = NS.J
+  NS.REAL_UPRIGHT = NS.REAL_UPRIGHT or J.UPRIGHT
+  J.UPRIGHT = {}                     -- these checks are about a boss that lies where it fell (Ragnaros stands: below)
   J.everyone, J.sel, J.page = nil, nil, "memories"
   wipe()
   local mine = { reason = "boss", detail = "first kill: Ragnaros", zone = "Molten Core", level = 60, at = os.time() - 600,
@@ -2733,6 +2735,7 @@ end)()
 
   H.section("8 Nov: the cockpit - the boss lies dead beside you")
   wipe()
+  NS.J.UPRIGHT = {}                  -- a boss that lies down (Ragnaros stands: the section after the studio's)
   HARNESS.knownCreature[11502] = nil
   local boss = { reason = "boss", detail = "first kill: Ragnaros", zone = "Molten Core", level = 60, at = os.time() - 60,
                  char = M.Me(), npc = 11502, secs = 250, file = "WoWScrnShot_110826_201500", with = { "Kumlance Wildhammer" } }
@@ -4860,6 +4863,23 @@ end)()
   H.eq(#M.Log(), logN, "(the test's own memory taken away again)")
   _G.GetTime, _G.Screenshot = keepTime, keepShot
   d.gap, d.delay = keepGap, keepDelay
+end)()
+
+;(function()
+  H.section("12 Dec 2026: Ragnaros stands - his death pose sinks him (BiS Studio's first picture)")
+  local J = NS.J
+  J.UPRIGHT = NS.REAL_UPRIGHT
+  local function model() return { HasAnimation = function() return true end, SetAnimation = function(self, a) self.anim = a end,
+                                   SetPortraitZoom = function() end, SetCamDistanceScale = function() end } end
+  local m = model()
+  J.Look(m, { reason = "boss", npc = 11502 })
+  H.eq(m.anim, 0, "Ragnaros stands")
+  m = model()
+  J.Look(m, { reason = "boss", npc = 12118 })
+  H.eq(m.anim, J.DEAD, "any other boss still lies where it fell")
+  m = model()
+  J.Look(m, { reason = "boss" })
+  H.eq(m.anim, J.DEAD, "a note without an npc: lies down, no error")
 end)()
 
 H.report()

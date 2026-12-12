@@ -52,6 +52,9 @@ J.DATA = { { "where", "WHERE" }, { "lvl", "LEVEL" }, { "with", "WITH", 42 }, { "
 J.LOAD_WAIT, J.LOAD_TRIES = 0.6, 3
 J.SNAP_WAIT = 0.3          -- SNAP: the journal fades out of the picture first (11 Dec 2026)
 J.DEAD, J.BOSS_CAM = 6, 1.5
+-- bosses whose death pose hides them stand instead (npc ids). Ragnaros sinks into his lava: BiS Studio's first picture
+-- (12 Dec 2026) showed a lone flame where he should lie.
+J.UPRIGHT = { [11502] = true }
 local GAP = 3 * 60 * 60             -- seconds of quiet that end a raid night (same rule as the album)
 
 -- THE DISPLAYS' COLOURS, each with ONE meaning, the way a jetliner's glass uses them: GREEN good / lit / selected-ok,
@@ -876,7 +879,9 @@ function J.Look(m, e)
   local anim = 0
   if type(e) == "table" and e.reason == "boss" then
     anim = J.DEAD
-    if m.HasAnimation then
+    if J.UPRIGHT[tonumber(e.npc) or 0] then
+      anim = 0
+    elseif m.HasAnimation then
       local ok, has = pcall(m.HasAnimation, m, J.DEAD)
       if ok and has == false then anim = 1 end
     end
