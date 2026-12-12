@@ -135,10 +135,38 @@ const fromAcct = ctx.readNotes(acctBlock)["WoWScrnShot_121126_134235"];
 ok(JSON.stringify(fromAcct.withClass) === '["PALADIN","MAGE","WARRIOR","WARLOCK"]' && JSON.stringify(fromAcct.withRole) === '[false,"DAMAGER","TANK",false]',
    "the account file: classes and roles, place for place (false kept)", JSON.stringify(fromAcct));
 ok(fromAcct.class === "SHAMAN" && fromAcct.role === "HEALER" && fromAcct.guild === "Example Guild", "your class, role and guild");
-const oneLine = '{["with"]={"A","B"},["withClass"]={"DRUID",false},["file"]="WoWScrnShot_x",["class"]="MAGE"}';
+// a character's copy, as Chainheal's file really writes it (12 Dec 2026, read off disk after Arn's card showed every
+// class as "?"): numbered, and a nil simply missing - [2] is a gap here, [3]=false is kept
+const oneLine = '{["with"]={[1]="A",[2]="B",[3]="C",[4]="D",},["withClass"]={[1]="PALADIN",[3]="WARRIOR",[4]="WARLOCK",},' +
+  '["withRole"]={[1]="TANK",[2]="HEALER",[3]=false,},["file"]="WoWScrnShot_x",["class"]="MAGE"}';
 const fromCopy = ctx.readNotes(oneLine)["WoWScrnShot_x"];
-ok(JSON.stringify(fromCopy.withClass) === '["DRUID",false]' && fromCopy.withRole === null && fromCopy.class === "MAGE",
-   "a character's copy (one line): the same; no roles kept = null", JSON.stringify(fromCopy));
+ok(JSON.stringify(fromCopy.withClass) === '["PALADIN",false,"WARRIOR","WARLOCK"]' && fromCopy.class === "MAGE",
+   "a character's copy ([1]=\"PALADIN\" ...): every class in its place, a gap = false", JSON.stringify(fromCopy.withClass));
+ok(JSON.stringify(fromCopy.withRole) === '["TANK","HEALER",false]', "the copy's roles too", JSON.stringify(fromCopy.withRole));
+ok(ctx.readNotes('{["withClass"]={},["file"]="e"}')["e"].withClass.length === 0 &&
+   ctx.readNotes('{["file"]="n"}')["n"].withRole === null, "an empty list is empty; no list = null");
+// THE REAL FILES, when they are on this PC: every note with classes reads one class per person, none lost
+{
+  const fs2 = require("fs"), path2 = require("path"), root = "C:/Program Files (x86)/World of Warcraft/_forever_/WTF/Account";
+  const copies = [];
+  try { (function walk(d, depth) { fs2.readdirSync(d).forEach(n => { const p = path2.join(d, n);
+    if (fs2.statSync(p).isDirectory()) { if (depth < 4) walk(p, depth + 1); }
+    else if (n === "BiSMemories.lua" && /SavedVariables/.test(p)) copies.push(p); }); })(root, 0); } catch (e) {}
+  let checked = 0, bad = 0, copiesRead = 0;
+  copies.forEach(p => {
+    let text = fs2.readFileSync(p, "utf8");
+    const inner = /BiSMemoriesCharDB/.test(text) ? lctx.copyText(text) : text;   // a character's copy: unwrap it first
+    if (inner !== text && inner) copiesRead++;
+    Object.values(ctx.readNotes(inner || text)).forEach(n => {
+      if (!n.withClass || !n.withClass.length) return;
+      checked++;
+      if (n.withClass.length !== (n.with || []).length || n.withClass.some(c => c === false)) bad++;
+    });
+  });
+  if (copies.length) ok(checked > 0 && bad === 0 && copiesRead > 0, "real saves (" + copiesRead + " character copies): " + checked +
+    " notes with classes, every person's class read", bad + " short");
+  if (copies.length) console.log("  real saves: " + copies.length + " files, " + copiesRead + " copies, " + checked + " notes with classes");
+}
 ok(fromAcct.class === "SHAMAN" && ctx.readNotes('{["withClass"]={"MAGE"},["file"]="f"}')["f"].class === null,
    "withClass is not mistaken for your own class");
 const team = sctx.shareWords({ at, note: fromAcct }, true).team, rows = sctx.shareTeamRows(team);
