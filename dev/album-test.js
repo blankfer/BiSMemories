@@ -149,5 +149,55 @@ for (const look of Object.keys(sctx.SHARE_DRAW)) for (const z of sctx.SHARE_SIZE
     ok(!hit(boxes[i], boxes[j]), name + ": '" + boxes[i].t + "' clear of '" + boxes[j].t + "'");
 }
 console.log("share picture: " + layouts + " layouts, " + words + " words placed");
+
+// A CANVAS ONCE "NOT YOURS" STAYS SO (Arn, 11 Dec 2026: "it just made me click the screnshot" - and nothing saved).
+// The browser's rule, as it really behaves: drawing a picture the page opened by itself marks the canvas FOR GOOD;
+// resizing or redrawing does not clear it; reading it (getImageData / toDataURL) then throws. A picked file is a blob.
+(function () {
+  function Canvas(id) { this.id = id; this.marked = false; this.parentNode = null; }
+  Canvas.prototype.getContext = function () { const cv = this; return {
+    drawImage: img => { if (!String(img.src).startsWith("blob:")) cv.marked = true; },
+    getImageData: () => { if (cv.marked) throw new Error("SecurityError"); return {}; } }; };
+  Canvas.prototype.toDataURL = function () { if (this.marked) throw new Error("SecurityError"); return "data:image/jpeg;x"; };
+  Canvas.prototype.toBlob = function (fn) { fn(this.marked ? null : {}); };
+  Canvas.prototype.cloneNode = function () { return new Canvas(this.id); };
+  Canvas.prototype.querySelector = function () { return null; };
+  const els = {}, downloads = [], said = [];
+  const parent = { replaceChild: (nu, old) => { els[old.id] = nu; nu.parentNode = parent; } };
+  els.sharecv = new Canvas("sharecv"); els.sharecv.parentNode = parent;
+  els.sharesave = {}; els.sharecopy = {};
+  const dctx = {
+    document: {
+      getElementById: id => els[id],
+      createElement: t => t === "input" ? { click() { this.files = [{}]; this.onchange(); } }
+        : { click() { downloads.push(this.download); }, remove() {} },
+      body: { appendChild() {} } },
+    Image: function () { const im = this; Object.defineProperty(im, "src", { set(v) { im._src = v; im.onload(); }, get() { return im._src; } }); },
+    URL: { createObjectURL: () => "blob:picked" },
+    SHARE_DRAW: { pass: (c, w, h, img) => c.drawImage(img) }, sharePick: { look: "pass" },
+    shareSize: () => ({ w: 10, h: 10 }), shareWords: () => ({}), shareFileName: () => "card.jpg",
+    esc: t => t, shareSay: t => said.push(t), shareNames: false, shareImg: null,
+    navigator: { clipboard: { write: () => Promise.resolve() } }, ClipboardItem: function () {},
+  };
+  vm.createContext(dctx);
+  vm.runInContext(["handedOver", "freshCanvas", "shareLoad", "shareDraw", "shareHandOver"].map(grab).join("\n") + "\n" +
+    between('document.getElementById("sharesave").onclick', 'document.getElementById("x").onclick'), dctx);
+  // the page opened the picture by itself: it shows, but marks the canvas
+  dctx.shareShot = { name: "WoWScrnShot_120626_102629.jpg", url: "../../../Screenshots/WoWScrnShot_120626_102629.jpg" };
+  vm.runInContext("shareShot = this.shareShot; shareLoad(shareShot, shareDraw);", dctx);
+  ok(els.sharecv.marked, "a picture the page opened by itself marks the canvas (the browser's rule)");
+  els.sharesave.onclick();
+  ok(downloads.length === 1 && downloads[0] === "card.jpg", "SAVE IMAGE after the pick: the picture IS saved", JSON.stringify(downloads));
+  ok(said.some(t => /saved/.test(t)), "and it says so", said.join(" | "));
+  ok(!els.sharecv.marked, "the canvas on the page now is a fresh one");
+  els.sharesave.onclick();
+  ok(downloads.length === 2, "a second SAVE needs no second pick");
+  // COPY after a pick: the click was used up by the pick, so it asks for one more press
+  const pickedFirst = new Canvas("sharecv"); pickedFirst.parentNode = parent; pickedFirst.marked = true; els.sharecv = pickedFirst;
+  dctx.shareShot.cutUrl = null;
+  said.length = 0;
+  els.sharecopy.onclick();
+  ok(said.some(t => /press <b>COPY<\/b> again/.test(t)), "COPY after a pick: press COPY again", said.join(" | "));
+})();
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

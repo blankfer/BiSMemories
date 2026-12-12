@@ -750,6 +750,15 @@ function copyCard(s, cv) {
     document.getElementById("track").className = "track done";
   });
 }
+// A CANVAS ONCE "NOT YOURS" STAYS SO (Arn, 11 Dec 2026: SAVE IMAGE asked for the picture, he picked it - "it just made
+// me click the screenshot" - and nothing was saved). A canvas that has held a picture the page opened by itself is
+// marked for good; drawing the picked file over it does not clear the mark. So after a pick the drawing goes onto a
+// fresh canvas, put in the old one's place (same id and class).
+function freshCanvas(cv) {
+  var nu = cv.cloneNode(false);
+  if (cv.parentNode) cv.parentNode.replaceChild(nu, cv);
+  return nu;
+}
 function pickCard(s, cv, then) {
   var inp = document.createElement("input");
   inp.type = "file";
@@ -758,6 +767,7 @@ function pickCard(s, cv, then) {
     var f = inp.files && inp.files[0];
     if (!f) return;
     s.cutUrl = URL.createObjectURL(f);
+    cv = freshCanvas(cv);
     cutInto(s.cutUrl, s.note.crop, cv, function () {
       if (then === "save") saveCard(s, cv);
       else { busy("picked &mdash; press <b>COPY</b> again"); document.getElementById("track").className = "track done"; }
@@ -788,14 +798,15 @@ function shareFigure(s) {
   save.className = "sbtn";
   save.type = "button";
   save.textContent = "SAVE IMAGE";
-  save.onclick = function (e) { e.stopPropagation(); saveCard(s, cv); };
+  // the canvas is looked up at the click: a pick puts a fresh one in its place (freshCanvas)
+  save.onclick = function (e) { e.stopPropagation(); saveCard(s, cutbox.querySelector("canvas")); };
   acts.appendChild(save);
   if (CAN_COPY) {
     var copy = document.createElement("button");
     copy.className = "sbtn alt";
     copy.type = "button";
     copy.textContent = "COPY";
-    copy.onclick = function (e) { e.stopPropagation(); copyCard(s, cv); };
+    copy.onclick = function (e) { e.stopPropagation(); copyCard(s, cutbox.querySelector("canvas")); };
     acts.appendChild(copy);
   }
   cap.appendChild(acts);
@@ -1064,7 +1075,8 @@ function shareHandOver(then) {
     var f = inp.files && inp.files[0];
     if (!f || shareShot !== s) return;
     s.cutUrl = URL.createObjectURL(f);
-    shareLoad(s, function () { shareDraw(); then(cv); });
+    freshCanvas(cv);   // the old one stays "not yours" (freshCanvas); shareDraw finds the new one by its id
+    shareLoad(s, function () { shareDraw(); then(document.getElementById("sharecv"), true); });
   };
   shareSay("your browser shows this picture but will not hand it over &mdash; pick it once: <b>" + esc(s.name) +
            "</b> in your Screenshots folder");
@@ -1084,7 +1096,9 @@ document.getElementById("sharesave").onclick = function () {
   });
 };
 document.getElementById("sharecopy").onclick = function () {
-  shareHandOver(function (cv) {
+  shareHandOver(function (cv, picked) {
+    // the clipboard takes a picture only straight from a click; a pick in between used that click up
+    if (picked) return shareSay('<span class="ok">&#10003;</span> picked &mdash; press <b>COPY</b> again');
     var blob = new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(); }, "image/png"); });
     navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(function () {
       shareSay('<span class="ok">&#10003;</span> on your clipboard &mdash; paste it into a post');
