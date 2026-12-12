@@ -1746,7 +1746,8 @@ end
   H.section("0.9.0: the journal - list, postcard, map, year")
   local J = NS.J
   NS.REAL_UPRIGHT = NS.REAL_UPRIGHT or J.UPRIGHT
-  J.UPRIGHT = {}                     -- these checks are about a boss that lies where it fell (Ragnaros stands: below)
+  NS.REAL_OWN_CAM = NS.REAL_OWN_CAM or J.OWN_CAM
+  J.UPRIGHT, J.OWN_CAM = {}, {}                     -- these checks are about a boss that lies where it fell (Ragnaros stands: below)
   J.everyone, J.sel, J.page = nil, nil, "memories"
   wipe()
   local mine = { reason = "boss", detail = "first kill: Ragnaros", zone = "Molten Core", level = 60, at = os.time() - 600,
@@ -2735,7 +2736,7 @@ end)()
 
   H.section("8 Nov: the cockpit - the boss lies dead beside you")
   wipe()
-  NS.J.UPRIGHT = {}                  -- a boss that lies down (Ragnaros stands: the section after the studio's)
+  NS.J.UPRIGHT, NS.J.OWN_CAM = {}, {} -- a boss that lies down and is stood back from (Ragnaros stands: the section after the studio's)
   HARNESS.knownCreature[11502] = nil
   local boss = { reason = "boss", detail = "first kill: Ragnaros", zone = "Molten Core", level = 60, at = os.time() - 60,
                  char = M.Me(), npc = 11502, secs = 250, file = "WoWScrnShot_110826_201500", with = { "Kumlance Wildhammer" } }
@@ -4868,18 +4869,56 @@ end)()
 ;(function()
   H.section("12 Dec 2026: Ragnaros stands - his death pose sinks him (BiS Studio's first picture)")
   local J = NS.J
-  J.UPRIGHT = NS.REAL_UPRIGHT
+  J.UPRIGHT, J.OWN_CAM = NS.REAL_UPRIGHT, NS.REAL_OWN_CAM
   local function model() return { HasAnimation = function() return true end, SetAnimation = function(self, a) self.anim = a end,
-                                   SetPortraitZoom = function() end, SetCamDistanceScale = function() end } end
+                                   SetPortraitZoom = function() end, SetCamDistanceScale = function(self, v) self.cam = v end } end
   local m = model()
   J.Look(m, { reason = "boss", npc = 11502 })
   H.eq(m.anim, 0, "Ragnaros stands")
+  H.ok(m.cam == nil and m.lookedFor, "and his camera is left as the client drew him (stood back he is a speck) - still marked drawn")
+  m = model()
+  J.Look(m, { reason = "boss", npc = 12118 })
+  H.eq(m.cam, J.BOSS_CAM, "any other boss: the camera stands back")
   m = model()
   J.Look(m, { reason = "boss", npc = 12118 })
   H.eq(m.anim, J.DEAD, "any other boss still lies where it fell")
   m = model()
   J.Look(m, { reason = "boss" })
   H.eq(m.anim, J.DEAD, "a note without an npc: lies down, no error")
+end)()
+
+;(function()
+  H.section("12 Dec 2026: on a death your camera stands back (the studio's picture)")
+  local J, M = NS.J, NS.M
+  local keepTimer, q = _G.C_Timer, {}
+  _G.C_Timer = { After = function(_, fn) q[#q + 1] = fn end }
+  local function drain() local list = q q = {} for _, fn in ipairs(list) do fn() end end
+  local you = { shown = true, IsShown = function(self) return self.shown end,
+                SetCamDistanceScale = function(self, v) self.cam = v end }
+  local death = { reason = "death", char = M.Me(), killer = "Lucifron" }
+  J.YouCam(you, death)
+  H.eq(you.cam, J.DEATH_CAM, "a death: further back")
+  H.ok(J.DEATH_CAM > 1, "further than the client's own")
+  you.cam = 1                                    -- the model finished loading and reset it
+  drain()
+  H.eq(you.cam, J.DEATH_CAM, "set again once the model has loaded")
+  local boss = { reason = "boss", char = M.Me() }
+  J.YouCam(you, boss)
+  H.eq(you.cam, 1, "a boss kill: the client's own distance")
+  q = {}
+  J.YouCam(you, death)
+  J.YouCam(you, boss)
+  q[1]()                                         -- the death's late set comes due, the boss memory is up
+  H.eq(you.cam, 1, "the death's late set never lands on the next memory")
+  q = {}
+  -- the journal's own postcard asks for it
+  if not J.frame then J.Show() end
+  J.Postcard(death)
+  H.eq(J.frame.post.you._cam, J.DEATH_CAM, "the journal's postcard: your death, the camera back")
+  J.Postcard(boss)
+  H.eq(J.frame.post.you._cam, 1, "and a boss kill, the client's own")
+  q = {}
+  _G.C_Timer = keepTimer
 end)()
 
 H.report()

@@ -55,6 +55,12 @@ J.DEAD, J.BOSS_CAM = 6, 1.5
 -- bosses whose death pose hides them stand instead (npc ids). Ragnaros sinks into his lava: BiS Studio's first picture
 -- (12 Dec 2026) showed a lone flame where he should lie.
 J.UPRIGHT = { [11502] = true }
+-- bosses whose camera is left as the client draws them (npc ids): stood back J.BOSS_CAM, a model as big as Ragnaros
+-- shrinks to a speck (Arn, 12 Dec 2026: "ragnaros appears normal size and then it goes tiny")
+J.OWN_CAM = { [11502] = true }
+-- a death: your camera stands back so you, lying, are all in and clear of your nameplate (Arn, 12 Dec 2026, from the
+-- studio's picture: "move the camera back on deaths"); any other memory the client's own distance (1)
+J.DEATH_CAM = 1.6
 local GAP = 3 * 60 * 60             -- seconds of quiet that end a raid night (same rule as the album)
 
 -- THE DISPLAYS' COLOURS, each with ONE meaning, the way a jetliner's glass uses them: GREEN good / lit / selected-ok,
@@ -895,8 +901,10 @@ function J.Look(m, e)
     end
   end
   pcall(m.SetAnimation, m, anim)
-  pcall(m.SetPortraitZoom, m, 0)
-  pcall(m.SetCamDistanceScale, m, J.BOSS_CAM)
+  if not (type(e) == "table" and J.OWN_CAM[tonumber(e.npc) or 0]) then
+    pcall(m.SetPortraitZoom, m, 0)
+    pcall(m.SetCamDistanceScale, m, J.BOSS_CAM)
+  end
   m.lookedFor = e                                        -- drawn and posed: the share card waits for this
 end
 
@@ -921,6 +929,19 @@ function J.Ask(m, e, body, tries)
     if tries == 2 and body.display and body.npc then body = { npc = body.npc } end   -- the model would not: the creature
     J.Ask(m, e, body, tries)
   end)
+end
+
+--- Your camera: J.DEATH_CAM on a death, else 1. A model that is still loading may reset it, so it is set again
+--- J.LOAD_WAIT later while the same memory is up.
+function J.YouCam(you, e)
+  local s = (type(e) == "table" and e.reason == "death") and J.DEATH_CAM or 1
+  you.camFor = e
+  pcall(you.SetCamDistanceScale, you, s)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(J.LOAD_WAIT, function()
+      if you.camFor == e and you:IsShown() then pcall(you.SetCamDistanceScale, you, s) end
+    end)
+  end
 end
 
 --- THE POSTCARD: you in 3D, in what you wore and the moment's pose, beside its creature - a boss you killed lying
@@ -954,6 +975,7 @@ function J.Postcard(e, p)
     pcall(you.SetFacing, you, 0.5)
     p.poseStep = 0
     pcall(you.SetAnimation, you, J.PoseFor(e, 0))
+    J.YouCam(you, e)
     J.PoseClick(you, p)
   else
     you:Hide()
