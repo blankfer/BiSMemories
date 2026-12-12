@@ -59,7 +59,9 @@ Read ../_bisdev/CLAUDE.md first.
   blocks `f.data` (`J.DATA`). THE NAMEPLATES (12 Dec 2026, Arn picked B): `J.Plates` (journal postcard only, never the share card or
   lounge) - a name + bar over each model from `J.PlateFor`: boss kills and deaths only; the one who fell an empty red bar
   "0% - DEFEATED / FALLEN" + the raid skull (`J.SKULL`), the other a dim outline "STANDING / WON" (health is secret on
-  Forever: never drawn full). The memo line (ALBUM, `f.pathBox`, the count), the on-this-day card (`J.Toast`),
+  Forever: never drawn full); yours, standing, is FILLED in your class colour (who you are, Arn 12 Dec), the word dark or white by how light it is;
+  after a boss kill it says a JOKE BRAG (`J.BRAG`, one a memory by its time `J.BragFor`: "100% - OWNED", "ONE SHOT -
+  75%"...), filled to that made-up number - never your health. The memo line (ALBUM, `f.pathBox`, the count), the on-this-day card (`J.Toast`),
   the countdown (`J.Count`).
 - `Core/Lounge.lua` (`ns.Lounge`, `L`): THE CLIPPER LOUNGE (8 Nov 2026), the journal full screen (`/bism lounge`, lng,
   clipper; the journal's `f.lounge` key). `BiSMemoriesLounge` = a dark backdrop on UIParent (FULLSCREEN_DIALOG, Escape)
