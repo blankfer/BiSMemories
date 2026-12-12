@@ -58,7 +58,6 @@ local function pretend(night)
 end
 function ST.Clear()
   if ST.realEntries then J.Entries, ST.realEntries = ST.realEntries, nil end
-  if ST.realRagCam ~= nil then J.OWN_CAM[11502], ST.realRagCam = ST.realRagCam, nil end
   if ns.Lounge and ns.Lounge.Hide then pcall(ns.Lounge.Hide) end
   if J.Hide then pcall(J.Hide) end
   J.sel, J.page, J.pageNo = nil, "memories", 1
@@ -95,23 +94,6 @@ ST.SHOTS = {
       return L.back
     end },
 }
-
--- PROBE (12 Dec 2026, remove once picked): any camera distance lost Ragnaros (1.5 / 1.3 a speck, 0.15-0.6 gone), none
--- at all overflowed the postcard. Round 2: the camera left alone, the MODEL made smaller or moved. One picture each, for
--- Claude only (probe = never the gallery), then J.OWN_CAM[11502] takes the best.
-local function scale(v) return function(m) pcall(m.SetModelScale, m, v) end end
-local function back(x) return function(m) pcall(m.SetPosition, m, x, 0, 0) end end
-for _, p in ipairs({ { "scale-45", scale(0.45) }, { "scale-60", scale(0.6) }, { "scale-75", scale(0.75) },
-                     { "back-2", back(-2) }, { "back-5", back(-5) }, { "zoom-0", function(m) pcall(m.SetPortraitZoom, m, 0) end } }) do
-  ST.SHOTS[#ST.SHOTS + 1] = { id = "probe-rag-" .. p[1], probe = true,
-    title = "Probe: Ragnaros " .. p[1], caption = "Ragnaros framed: " .. p[1] .. ".",
-    files = { "Core/Journal.lua", "Core/Studio.lua" }, wait = ST.WAIT,
-    Stage = function()
-      if ST.realRagCam == nil then ST.realRagCam = J.OWN_CAM[11502] or false end
-      J.OWN_CAM[11502] = p[2]
-      return journalOn(1)
-    end }
-end
 
 --- The list for BiS Studio: copies of the words, the real functions (each Clear is ST.Clear).
 function ST.Shots()

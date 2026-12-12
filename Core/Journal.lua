@@ -55,11 +55,11 @@ J.DEAD, J.BOSS_CAM = 6, 1.5
 -- bosses whose death pose hides them stand instead (npc ids). Ragnaros sinks into his lava: BiS Studio's first picture
 -- (12 Dec 2026) showed a lone flame where he should lie.
 J.UPRIGHT = { [11502] = true }
--- bosses framed their own way (npc id -> function(model)), the camera left as the client drew them: ANY camera distance
--- loses Ragnaros (BiS Studio, 12 Dec 2026: 1.5 / 1.3 a speck, 0.15-0.6 gone - the camera inside him; Arn: "ragnaros
--- appears normal size and then it goes tiny"), none overflows the postcard - so the model is made smaller instead
--- (UNVERIFIED until the studio's next picture)
-J.OWN_CAM = { [11502] = function(m) pcall(m.SetModelScale, m, 0.6) end }
+-- bosses framed their own way (npc id -> function(model)). Ragnaros: NOTHING - BiS Studio's probes (12 Dec 2026, Arn:
+-- "ragnaros appears normal size and then it goes tiny") showed ANY call after he draws (camera distance 0.15-1.5,
+-- portrait zoom, model scale 0.45-0.75, position) re-frames him as a fleck of fire; only the client's first framing
+-- shows him, big, his head past the top
+J.OWN_CAM = { [11502] = function() end }
 -- a death: your camera stands back so you, lying, are all in and clear of your nameplate (Arn, 12 Dec 2026, from the
 -- studio's picture: "move the camera back on deaths"); any other memory the client's own distance (1)
 J.DEATH_CAM = 1.6
