@@ -1799,6 +1799,12 @@ end
     H.ok(yw == "STANDING" and not pl.you.skull:IsShown(), "you: STANDING, no skull, no number", yw)
     local r, g = pl.them.edge._color and pl.them.edge._color[1], pl.them.edge._color and pl.them.edge._color[2]
     H.ok(r and r > 0.8 and g < 0.4, "the fallen one's bar is red")
+    -- at the feet (Arn: over the head overlaps): both plates pinned under their own model, standing or lying
+    for _, who in ipairs({ "you", "them" }) do
+      local pt = pl[who]._points and pl[who]._points[1]
+      H.ok(pt and pt.point == "BOTTOM" and pt.rel == f.post[who] and pt.relPoint == "BOTTOM" and pt.y == J.PLATE_FLOOR,
+           who .. ": the plate at the model's feet", pt and (pt.point .. " " .. tostring(pt.relPoint)))
+    end
     local P = J.PlateFor
     H.eq(P({ reason = "death", char = "Me-", killer = "Hogger" }, "you").word, "FALLEN", "a death: you FALLEN")
     H.ok(P({ reason = "death", char = "Me-", killer = "Hogger" }, "them").word == "WON"

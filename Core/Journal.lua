@@ -973,12 +973,14 @@ function J.Postcard(e, p)
   J.Plates(e, p)
 end
 
---- THE NAMEPLATES (12 Dec 2026, Arn picked B of three sketches): over each model on the journal's postcard, a name and a
+--- THE NAMEPLATES (12 Dec 2026, Arn picked B of three sketches): at the feet of each model on the journal's postcard, a name and a
 --- bar the way the game's nameplates look. Forever hides health in a fight, so a memory knows only HOW IT ENDED: the one
 --- who fell gets an empty red bar, "0% - DEFEATED" / "0% - FALLEN" and a skull; the other is never drawn full (a guess) -
 --- a dim outline saying STANDING / WON. Boss kills and deaths only; a level-up, quest or picture gets none. The journal
 --- only: the share card and the lounge draw the same postcard without them (a share picture is a clean shot).
-J.PLATE_W, J.PLATE_BAR, J.PLATE_HEAD, J.PLATE_LYING = 150, 12, 6, 64
+-- AT THE FEET (Arn, 12 Dec, on the first look in game: over the head "is gonna cause a lot of overlapping issues"): both
+-- plates sit on the floor under their model, J.PLATE_FLOOR px up from its bottom - standing or lying
+J.PLATE_W, J.PLATE_BAR, J.PLATE_FLOOR = 150, 12, 2
 J.SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"   -- the raid skull, at the fallen bar's left end
 --- what a memory says about each side: { name, fell, word, boss } or nil (no plate)
 function J.PlateFor(e, who)
@@ -1032,8 +1034,7 @@ function J.Plates(e, p)
       pl.word:SetText(s.fell and ("0% - " .. s.word) or s.word)
       pl.word:SetTextColor(J.Glass(s.fell and "red" or "dim"))
       pl:ClearAllPoints()
-      if s.fell then pl:SetPoint("BOTTOM", m, "BOTTOM", 0, J.PLATE_LYING)      -- lying: just over the body
-      else pl:SetPoint("TOP", m, "TOP", 0, -J.PLATE_HEAD) end                 -- standing: over the head
+      pl:SetPoint("BOTTOM", m, "BOTTOM", 0, J.PLATE_FLOOR)
       pl.state = s
       pl:Show()
     end
