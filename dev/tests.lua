@@ -4890,6 +4890,16 @@ end)()
   m = model()
   J.Look(m, { reason = "boss" })
   H.eq(m.anim, J.DEAD, "a note without an npc: lies down, no error")
+  -- the studio's camera probe puts Ragnaros's distance back
+  local keep = J.OWN_CAM[11502]
+  for _, s in ipairs(NS.Studio.Shots()) do
+    if s.probe then
+      s.Stage()
+      H.ok(J.OWN_CAM[11502] ~= keep, "probe " .. s.id .. ": its own distance while up")
+      s.Clear()
+      H.eq(J.OWN_CAM[11502], keep, "probe " .. s.id .. ": the real distance back after")
+    end
+  end
 end)()
 
 ;(function()

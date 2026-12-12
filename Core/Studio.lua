@@ -58,6 +58,7 @@ local function pretend(night)
 end
 function ST.Clear()
   if ST.realEntries then J.Entries, ST.realEntries = ST.realEntries, nil end
+  if ST.realRagCam ~= nil then J.OWN_CAM[11502], ST.realRagCam = ST.realRagCam, nil end
   if ns.Lounge and ns.Lounge.Hide then pcall(ns.Lounge.Hide) end
   if J.Hide then pcall(J.Hide) end
   J.sel, J.page, J.pageNo = nil, "memories", 1
@@ -95,13 +96,27 @@ ST.SHOTS = {
     end },
 }
 
+-- PROBE (12 Dec 2026, remove once picked): any camera distance shrank Ragnaros to a speck (1.5 with portrait zoom, then
+-- 1.3 without), none at all overflowed the postcard. One picture per distance below, for Claude only (probe = never
+-- the gallery), then J.OWN_CAM[11502] takes the best.
+for _, v in ipairs({ 0.15, 0.25, 0.4, 0.6 }) do
+  ST.SHOTS[#ST.SHOTS + 1] = { id = "probe-ragcam-" .. tostring(v * 100), probe = true,
+    title = "Probe: Ragnaros at camera " .. tostring(v), caption = "Ragnaros's camera distance " .. tostring(v) .. ".",
+    files = { "Core/Journal.lua", "Core/Studio.lua" }, wait = ST.WAIT,
+    Stage = function()
+      if ST.realRagCam == nil then ST.realRagCam = J.OWN_CAM[11502] or false end
+      J.OWN_CAM[11502] = v
+      return journalOn(1)
+    end }
+end
+
 --- The list for BiS Studio: copies of the words, the real functions (each Clear is ST.Clear).
 function ST.Shots()
   local out = {}
   for _, s in ipairs(ST.SHOTS) do
     local files = {}
     for i, f in ipairs(s.files) do files[i] = f end
-    out[#out + 1] = { id = s.id, title = s.title, caption = s.caption, files = files, wait = s.wait,
+    out[#out + 1] = { id = s.id, title = s.title, caption = s.caption, files = files, wait = s.wait, probe = s.probe,
                       Stage = s.Stage, Clear = ST.Clear }
   end
   return out
