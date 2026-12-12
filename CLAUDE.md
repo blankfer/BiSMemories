@@ -56,7 +56,10 @@ Read ../_bisdev/CLAUDE.md first.
   move; `J.POSE` = each kind's old one pose; the creature by `display`,
   BiS Tools' `CodexCreature`, else `npc` - `J.Ask` looks again `J.LOAD_WAIT` later, asks again if nothing drew,
   `J.Look` sets the pose (a boss `J.DEAD`, UNVERIFIED, else 1) and the camera only once drawn), the note, the data
-  blocks `f.data` (`J.DATA`). The memo line (ALBUM, `f.pathBox`, the count), the on-this-day card (`J.Toast`),
+  blocks `f.data` (`J.DATA`). THE NAMEPLATES (12 Dec 2026, Arn picked B): `J.Plates` (journal postcard only, never the share card or
+  lounge) - a name + bar over each model from `J.PlateFor`: boss kills and deaths only; the one who fell an empty red bar
+  "0% - DEFEATED / FALLEN" + the raid skull (`J.SKULL`), the other a dim outline "STANDING / WON" (health is secret on
+  Forever: never drawn full). The memo line (ALBUM, `f.pathBox`, the count), the on-this-day card (`J.Toast`),
   the countdown (`J.Count`).
 - `Core/Lounge.lua` (`ns.Lounge`, `L`): THE CLIPPER LOUNGE (8 Nov 2026), the journal full screen (`/bism lounge`, lng,
   clipper; the journal's `f.lounge` key). `BiSMemoriesLounge` = a dark backdrop on UIParent (FULLSCREEN_DIALOG, Escape)

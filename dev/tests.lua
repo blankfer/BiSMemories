@@ -1789,6 +1789,24 @@ end
   you._scripts.OnMouseUp(you)
   H.eq(you._anim, J.PoseFor(mine, 2), "and the next")
   H.ok(them:IsShown() and them._creature == 11502 and them._anim == J.DEAD, "beside the boss, lying where it fell")
+  -- THE NAMEPLATES (12 Dec 2026, Arn picked B): the boss's bar empty and red, yours never drawn full
+  do
+    local pl = f.post.plates
+    H.ok(pl and pl.them:IsShown() and pl.you:IsShown(), "a boss kill: a nameplate over each of you")
+    local tw, yw = strip(pl.them.word._text), strip(pl.you.word._text)
+    H.ok(tw == "0% - DEFEATED" and strip(pl.them.name._text):find(M.BossName(mine), 1, true)
+         and pl.them.skull:IsShown(), "the boss: a skull, its name, 0% - DEFEATED", tw)
+    H.ok(yw == "STANDING" and not pl.you.skull:IsShown(), "you: STANDING, no skull, no number", yw)
+    local r, g = pl.them.edge._color and pl.them.edge._color[1], pl.them.edge._color and pl.them.edge._color[2]
+    H.ok(r and r > 0.8 and g < 0.4, "the fallen one's bar is red")
+    local P = J.PlateFor
+    H.eq(P({ reason = "death", char = "Me-", killer = "Hogger" }, "you").word, "FALLEN", "a death: you FALLEN")
+    H.ok(P({ reason = "death", char = "Me-", killer = "Hogger" }, "them").word == "WON"
+         and not P({ reason = "death", char = "Me-", killer = "Hogger" }, "them").fell, "the killer WON - not a full bar")
+    H.eq(P({ reason = "death", char = "Me-" }, "them"), nil, "no killer known: no plate for one")
+    H.eq(P({ reason = "levelup", char = "Me-", detail = "level 2" }, "you"), nil, "a level-up: no bars")
+    H.eq(P({ reason = "boss", char = "Me-", detail = "SURVIVOR - wave 3" }, "them"), nil, "a BiS Shell game's chapter: no boss plate")
+  end
   -- whoever killed you gloats: the memory's pick of J.GLOAT the model has, else the next, else it stands
   do
     local m = CreateFrame("DressUpModel")
@@ -1807,6 +1825,11 @@ end
   for i, hit in ipairs(J.frame.hits) do if hit.entry == theirs then hit:Click() end end
   H.ok(not you:IsShown() and strip(f.post.note._text) == "played by Altie" and not them:IsShown(),
        "another character's memory: no body to draw - it says who")
+  H.ok(not f.post.plates.you:IsShown() and not f.post.plates.them:IsShown(), "and no nameplates over nobody")
+  do   -- another character's BOSS KILL: you are not drawn, so no plate of yours hangs over empty glass
+    J.Postcard({ reason = "boss", char = "Altie-", detail = "first kill: Nobody We Know", at = 1 })
+    H.ok(not f.post.you:IsShown() and not f.post.plates.you:IsShown(), "someone else's boss kill: no plate over nobody")
+  end
   J.Tab("map")
   H.ok(f.map:IsShown() and not f.list:IsShown() and strip(f.map.say._text):find("on the map", 1, true), "the map page",
        strip(f.map.say._text))

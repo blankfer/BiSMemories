@@ -58,7 +58,7 @@ local GAP = 3 * 60 * 60             -- seconds of quiet that end a raid night (s
 -- CYAN information and labels, MAGENTA the chosen item (the active route), AMBER caution, WHITE data. The housing
 -- around them wears BiSTheme's palette (ns.T); these belong to the glass alone.
 J.GLASS = { green = "46d160", cyan = "3fc8e4", magenta = "e256e0", amber = "f2a93b", white = "f2f2f2",
-            black = "000000", sky = "070b14" }
+            black = "000000", sky = "070b14", red = "e8473f", dim = "8a8a96" }   -- red: who fell; dim: not known
 function J.Glass(name)
   local hex = J.GLASS[name] or J.GLASS.white
   return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
@@ -969,6 +969,74 @@ function J.Postcard(e, p)
     J.Ask(them, e, { npc = npc, display = display }, 0)
   else
     them:Hide()
+  end
+  J.Plates(e, p)
+end
+
+--- THE NAMEPLATES (12 Dec 2026, Arn picked B of three sketches): over each model on the journal's postcard, a name and a
+--- bar the way the game's nameplates look. Forever hides health in a fight, so a memory knows only HOW IT ENDED: the one
+--- who fell gets an empty red bar, "0% - DEFEATED" / "0% - FALLEN" and a skull; the other is never drawn full (a guess) -
+--- a dim outline saying STANDING / WON. Boss kills and deaths only; a level-up, quest or picture gets none. The journal
+--- only: the share card and the lounge draw the same postcard without them (a share picture is a clean shot).
+J.PLATE_W, J.PLATE_BAR, J.PLATE_HEAD, J.PLATE_LYING = 150, 12, 6, 64
+J.SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"   -- the raid skull, at the fallen bar's left end
+--- what a memory says about each side: { name, fell, word, boss } or nil (no plate)
+function J.PlateFor(e, who)
+  if type(e) ~= "table" then return nil end
+  local you = tostring(e.char or ""):match("^[^%-]+")
+  if e.reason == "boss" then
+    if who == "you" then return you and you ~= "" and { name = you, fell = false, word = "STANDING" } or nil end
+    local boss = M.BossName(e)
+    return boss and { name = boss, fell = true, word = "DEFEATED", boss = true } or nil
+  elseif e.reason == "death" then
+    if who == "you" then return you and you ~= "" and { name = you, fell = true, word = "FALLEN" } or nil end
+    local k = type(e.killer) == "string" and e.killer ~= "" and e.killer or nil
+    return k and { name = k, fell = false, word = "WON", boss = true } or nil
+  end
+  return nil
+end
+local function plate(parent)
+  local pl = CreateFrame("Frame", nil, parent)
+  pl:SetSize(J.PLATE_W, J.PLATE_BAR + 16)
+  pl:SetFrameLevel((parent:GetFrameLevel() or 1) + 5)          -- over the models
+  pl.name = pl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  pl.name:SetPoint("TOP", 0, 0)
+  pl.name:SetWidth(J.PLATE_W + 40)
+  pl.name:SetWordWrap(false)
+  pl.edge = pl:CreateTexture(nil, "ARTWORK")
+  pl.edge:SetPoint("BOTTOMLEFT", 0, 0)
+  pl.edge:SetSize(J.PLATE_W, J.PLATE_BAR)
+  pl.well = pl:CreateTexture(nil, "OVERLAY")
+  pl.well:SetPoint("BOTTOMLEFT", 1, 1)
+  pl.well:SetSize(J.PLATE_W - 2, J.PLATE_BAR - 2)
+  pl.well:SetColorTexture(J.Glass("black"))
+  pl.skull = pl:CreateTexture(nil, "OVERLAY", nil, 2)
+  pl.skull:SetSize(J.PLATE_BAR + 4, J.PLATE_BAR + 4)
+  pl.skull:SetPoint("CENTER", pl.edge, "LEFT", 0, 0)
+  pl.skull:SetTexture(J.SKULL)
+  pl.word = pl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  pl.word:SetPoint("CENTER", pl.edge, "CENTER", 0, 0)
+  return pl
+end
+function J.Plates(e, p)
+  if not (J.frame and p == J.frame.post) then return end
+  if not p.plates then p.plates = { you = plate(p), them = plate(p) } end
+  for who, pl in pairs(p.plates) do
+    pl:Hide()
+    local m, s = p[who], J.PlateFor(e, who)
+    if s and m and m:IsShown() then
+      pl.name:SetText(s.name)
+      if s.fell then pl.skull:Show() else pl.skull:Hide() end
+      pl.name:SetTextColor(J.Glass(s.boss and "amber" or "white"))
+      pl.edge:SetColorTexture(J.Glass(s.fell and "red" or "dim"))
+      pl.word:SetText(s.fell and ("0% - " .. s.word) or s.word)
+      pl.word:SetTextColor(J.Glass(s.fell and "red" or "dim"))
+      pl:ClearAllPoints()
+      if s.fell then pl:SetPoint("BOTTOM", m, "BOTTOM", 0, J.PLATE_LYING)      -- lying: just over the body
+      else pl:SetPoint("TOP", m, "TOP", 0, -J.PLATE_HEAD) end                 -- standing: over the head
+      pl.state = s
+      pl:Show()
+    end
   end
 end
 
