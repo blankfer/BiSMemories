@@ -99,7 +99,7 @@ H.eq(NS.VERSION, TOC_VERSION, "version is the TOC's")
 -- THE API BEFORE LOGIN: the files are loaded, the saved notes are not. Every call answers, none throws.
 do
   local A = _G.BiSMemoriesAPI
-  H.ok(type(A) == "table" and A.major == 1 and A.version == 4, "BiSMemoriesAPI is there, major 1, version 4")
+  H.ok(type(A) == "table" and A.major == 1 and A.version == 5, "BiSMemoriesAPI is there, major 1, version 5")
   for _, call in ipairs({
     { "Ready", {} }, { "Memories", {} }, { "Latest", {} }, { "Kinds", {} }, { "TakeMemory", { "too early" } },
     { "ShareCard", { "BiSGuild", { title = "too early" } } }, { "ShareMemory", { "BiSGuild", 1 } },
@@ -3887,7 +3887,7 @@ end)()
   H.ok(not any and #log > #entries, "share cards are kept in the album, not listed as memories in the journal")
 
   H.section("8 Nov: the share card - BiSMemoriesAPI.ShareCard (version 4)")
-  H.eq(A.version, 4, "BiSMemoriesAPI version 4")
+  H.ok(A.version >= 4, "BiSMemoriesAPI version 4 or later")
   local card = { title = "Onyxia", kind = "raid", line = "ALL 40 STANDING · 12:03", place = "Onyxia's Lair",
                  crew = { { name = "Macready-Firemaw", class = "HUNTER" }, { name = "Qazo", class = "MAGE" } },
                  cargo = { 17067, "|cffa335ee|Hitem:16914::::::::60:::::|h[Netherwind Crown]|h|r" }, npc = 10184 }
@@ -4806,6 +4806,59 @@ end)()
   for i = 1, 3 do table.remove(M.Log(), 1) end
 
   for _, k in ipairs(KEYS) do _G[k] = keep[k] end   -- by name: one that was nil goes back to nil
+  d.gap, d.delay = keepGap, keepDelay
+end)()
+
+;(function()
+  H.section("12 Dec 2026: the studio's shot list (BiS Studio)")
+  local M, J, ST = NS.M, NS.J, NS.Studio
+  local d = _G.BiSMemoriesDB
+  local keepGap, keepDelay, keepTime, keepShot = d.gap, d.delay, _G.GetTime, _G.Screenshot
+  local clock = 4e16
+  _G.GetTime = function() clock = clock + 100 return clock end
+  _G.Screenshot = function() end
+  d.gap, d.delay = 0, 0
+  local api = _G.BiSMemoriesAPI
+  H.ok(api.version >= 5 and type(api.StudioShots) == "function", "the API offers the studio its list (version 5)")
+  local shots = api.StudioShots()
+  H.ok(type(shots) == "table" and #shots >= 3, "a list of shots", tostring(shots and #shots))
+  local ids = {}
+  for _, s in ipairs(shots) do
+    ids[s.id] = s
+    H.ok(type(s.title) == "string" and type(s.caption) == "string" and type(s.Stage) == "function" and type(s.Clear) == "function"
+         and type(s.wait) == "number", s.id .. ": a title, a caption, a stage, a way back")
+    for _, f in ipairs(s.files) do
+      local fh = io.open(ROOT .. "/" .. f, "r")
+      H.ok(fh ~= nil, s.id .. ": '" .. f .. "' is a real file (the PC's changed-check reads it)")
+      if fh then fh:close() end
+    end
+  end
+  H.ok(ids["journal-boss"] and ids["journal-death"] and ids["lounge"], "the journal (a kill, a death) and the lounge")
+  shots[1].files[1] = "changed"
+  H.ok(ST.SHOTS[1].files[1] ~= "changed", "the list is a copy: editing it changes nothing here")
+
+  local realEntries, logN = J.Entries, #M.Log()
+  local frame = ids["journal-boss"].Stage()
+  H.ok(frame == J.frame and frame:IsShown(), "STAGE: the journal opens, and is the frame to crop to")
+  H.ok(J.sel and J.sel.detail == "first kill: Ragnaros" and #J.Entries() == 5, "on the pretend raid night, a first kill chosen")
+  H.ok(J.frame.post.plates and J.frame.post.plates.them:IsShown(), "the postcard's nameplates are in the picture")
+  H.eq(#M.Log(), logN, "the pretend night is SHOWN, never written to the log")
+  local mid = M.Shoot("manual", "a real moment mid-run")
+  H.ok(mid and M.Log()[1] == mid and #M.Log() == logN + 1, "a real memory taken mid-run lands in the real log")
+  local inNight = false
+  for _, e in ipairs(J.Entries()) do if e == mid then inNight = true end end
+  H.ok(not inNight, "and not in the pretend night")
+  ids["journal-death"].Stage()                                     -- staged twice before a Clear: still one way back
+  H.ok(J.sel and J.sel.reason == "death" and J.frame.post.plates.you:IsShown(), "a death staged the same way")
+  ids["journal-death"].Clear()
+  H.ok(J.Entries == realEntries and not J.frame:IsShown() and J.sel == nil, "CLEAR: the real list back, the journal shut, nothing chosen")
+  local back = ids["lounge"].Stage()
+  H.ok(back and back:IsShown() and NS.Lounge.list and #NS.Lounge.list == 5, "the lounge opens on the pretend night")
+  ids["lounge"].Clear()
+  H.ok(not back:IsShown() and J.Entries == realEntries, "and closes, everything back")
+  table.remove(M.Log(), 1)
+  H.eq(#M.Log(), logN, "(the test's own memory taken away again)")
+  _G.GetTime, _G.Screenshot = keepTime, keepShot
   d.gap, d.delay = keepGap, keepDelay
 end)()
 
