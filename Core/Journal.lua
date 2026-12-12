@@ -1041,7 +1041,8 @@ function J.Plates(e, p)
         pl.fill:SetColorTexture(c.r, c.g, c.b)
         pl.fill:Show()
         pl.edge:SetColorTexture(c.r, c.g, c.b)
-        pl.word:SetTextColor(J.Glass("black"))
+        -- the word dark on a light colour (druid, priest, rogue...), white on a dark one (shaman blue, warlock)
+        pl.word:SetTextColor(J.Glass((0.299 * c.r + 0.587 * c.g + 0.114 * c.b) >= 0.5 and "black" or "white"))
       else
         pl.fill:Hide()
       end

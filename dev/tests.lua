@@ -1809,7 +1809,10 @@ end
     local fc = pl.you.fill._color
     H.ok(pl.you.fill:IsShown() and fc and math.abs(fc[1] - 1) < 0.01 and math.abs(fc[3] - 0.04) < 0.01,
          "your STANDING bar is filled in your class colour (a druid: orange)")
-    H.ok(pl.you.word._color and pl.you.word._color[1] < 0.1, "with the word dark on it")
+    H.ok(pl.you.word._color and pl.you.word._color[1] < 0.1, "with the word dark on a light colour")
+    _G.RAID_CLASS_COLORS = { DRUID = { r = 0, g = 0.44, b = 0.87 } }        -- shaman blue (Chainheal's)
+    J.Plates(druid, f.post)
+    H.ok(pl.you.word._color and pl.you.word._color[1] > 0.9, "and white on a dark one (shaman blue)")
     H.ok(not pl.them.fill:IsShown(), "the fallen boss's bar stays empty")
     J.Plates({ reason = "death", char = druid.char, class = "DRUID", killer = "Hogger" }, f.post)
     H.ok(pl.you:IsShown() and strip(pl.you.word._text) == "0% - FALLEN" and not pl.you.fill:IsShown(),
