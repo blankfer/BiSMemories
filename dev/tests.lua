@@ -2256,7 +2256,7 @@ end)()
   H.eq(spec.api and spec.api.name, "BiSMemoriesAPI", "its API named for other addon authors")
   H.ok(type(spec.about) == "string" and #spec.about > 20, "a line saying what it is for")
   local okSt, st = pcall(spec.status or error)
-  H.eq(okSt and st, "5 of 13 moments - sound off", "the front page: what is on, in a few words (class quests on, 11 Dec)")
+  H.eq(okSt and st, "6 of 14 moments - sound off", "the front page: what is on, in a few words (class quests + attunements on, 11 Dec)")
   -- 8 Nov (Settings minor 3, the family rule - Arn of BiS> Tools: "it looks way way better do it for the other
   -- ones"): the page is the kit's DASHBOARD. Every section down the left, the picked one's settings big on the
   -- right, the help strip along the bottom - and the options window is left exactly as it is.
@@ -4549,6 +4549,45 @@ end)()
   DONE[1517] = true
   local off, why = M.OnEvent("QUEST_LOG_UPDATE")
   H.ok(off == nil and why == "off", "switched off: no picture", tostring(why))
+  d.classquest = true
+
+  -- ATTUNEMENTS AND KEYS (Arn picked it, 11 Dec): the same two pictures, their own switch and word
+  H.eq(M.Word("attune"), "Attunement", "attunements: the kind in plain words")
+  H.ok(d.attune == true and d.attune1 == true, "on for every save, written in once (stamp attune1)")
+  local nAsk = Cost.Count(function() H.eq(CQ.IsClass(6502, "Upper Blackrock Spire"), "attune", "a door quest, by its id") end)
+  H.ok(nAsk == 0, "known by its id before the client is asked anything - " .. nAsk)
+  LOG = { { isHeader = true, title = "Upper Blackrock Spire" }, { title = "Drakefire Amulet", questID = 6502 } }
+  OBJ[6502] = { { text = "Blood of the Black Dragon Champion: 0/1" } }
+  M.OnEvent("QUEST_ACCEPTED", 6502)
+  H.ok(book[6502] and book[6502].how == "attune", "Drakefire Amulet taken: in the book, under the dungeon's header")
+  DONE[6502] = true
+  local door = M.OnEvent("QUEST_LOG_UPDATE")
+  H.ok(door and door.reason == "attune" and door.detail == "Drakefire Amulet - done" and door.quest == 6502,
+       "THE MOMENT: Drakkisath falls, the blood is yours - an attunement picture", door and door.reason)
+  local opened = M.OnEvent("QUEST_TURNED_IN", 6502, 0, 0)
+  H.ok(opened and opened.reason == "attune" and opened.detail == "Drakefire Amulet - turned in", "THE TURN-IN: the amulet in your bags",
+       opened and opened.detail)
+  -- a letter that opens a door (Blackhand's Command: nothing to do, read it and hand it in): no moment, the turn-in yes
+  LOG = { { isHeader = true, title = "Blackrock Spire" }, { title = "Blackhand's Command", questID = 7761 } }
+  DONE[7761] = true
+  M.OnEvent("QUEST_ACCEPTED", 7761)
+  H.eq(M.OnEvent("QUEST_LOG_UPDATE"), nil, "Blackhand's Command: complete when read - no moment")
+  local bwl = M.OnEvent("QUEST_TURNED_IN", 7761, 0, 0)
+  H.ok(bwl and bwl.reason == "attune" and bwl.detail == "Blackhand's Command - turned in", "but the door opening is a picture",
+       bwl and bwl.detail)
+  -- handed in with nothing known of it (taken before this version, no title from the client): the place's name
+  LOG = {}
+  local core = M.OnEvent("QUEST_TURNED_IN", 7848, 0, 0)
+  H.ok(core and core.reason == "attune" and core.detail == "Molten Core attunement - turned in", "no title: the raid's name",
+       core and core.detail)
+  -- two switches, each its own
+  d.attune = false
+  local offA, whyA = M.OnEvent("QUEST_TURNED_IN", 5505, 0, 0)
+  H.ok(offA == nil and whyA == "off", "attunements off: no key picture", tostring(whyA))
+  d.classquest = false
+  d.attune = true
+  local keyOn = M.OnEvent("QUEST_TURNED_IN", 5511, 0, 0)
+  H.ok(keyOn and keyOn.reason == "attune", "class quests off, attunements on: the key still gets its picture")
   d.classquest = true
 
   -- THE POSES (Arn: "lets expand the 3d emotes a bit more"): a few a kind, one kept per memory, a click for the next

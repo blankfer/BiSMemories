@@ -33,6 +33,10 @@ Read ../_bisdev/CLAUDE.md first.
   The book `M.Char().classq` (title, how, work, done, shot, goneAt) is walked (`CQ.Walk`) only on QUEST_ACCEPTED /
   QUEST_REMOVED / PLAYER_ENTERING_WORLD; with nothing carried a log update asks the client nothing. Never by a
   creature's name or yell (secret inside). Events appended to `M.EVENTS` at load (registered once, never from a timer).
+  ATTUNEMENTS AND KEYS ride the same book and events (11 Dec 2026): `CQ.ATTUNE` (id -> the place it opens; Onyxia
+  6502/6602, Core 7848, BWL 7761, Seal 4742/4743, Scholomance key 5505/5511, Shadowforge 3802, Celebras 7046 - ids from
+  ForeverDungeonJournal 3.0.7's data, BETA), `how = "attune"`, trigger `attune` (stamp `attune1`), `CQ.KindOf` picks the
+  kind and the fallback name ("Molten Core attunement").
 - `Core/Moments.lua`: on this day (`M.OnThisDay`, once a day), the year (`M.Summary`, `M.SummaryLines`),
   the group photo (`M.GroupPhoto` / `M.Countdown`, LibBiSComm MOD "MEM" CMD "SNAP").
 - `Core/Map.lua` (`ns.MapView`): the journal's map page as a NAVIGATION DISPLAY (8 Nov 2026) - map art tiles

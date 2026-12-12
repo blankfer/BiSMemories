@@ -27,6 +27,11 @@
 
   THE BOOK: what you carry is kept per character (`M.Char().classq` = { [questID] = { title, done, shot, goneAt } }),
   so a quest taken today and handed in tomorrow still gets its turn-in picture.
+
+  ATTUNEMENTS AND DUNGEON KEYS (11 Dec 2026, Arn picked it from the "what else" list): the same two pictures for the
+  quests that open a raid or a dungeon (CQ.ATTUNE) - the Drakefire Amulet, Attunement to the Core, the Seal of
+  Ascension... Their own switch and word, `attune` / "Attunement"; they ride this file's book and events (how = "attune"),
+  so nothing new is asked of the client. Barrow Deeps and Hyjal open by reputation (Honored, The Watchers), not a quest.
 ]]
 local ADDON, ns = ...
 local M = ns.M
@@ -52,6 +57,27 @@ CQ.KNOWN = {
   [98397] = true, [98362] = true,                               -- druid: Cat Form
   [9364] = true, [1955] = true,                                 -- mage: Polymorph: Pig, The Exorcism
 }
+
+-- ATTUNEMENTS AND DUNGEON KEYS: the quest that opens the door. Ids and names out of ForeverDungeonJournal 3.0.7's data
+-- (a Forever addon, read only - its Onyxia page names 6502/6602 for the 1.60 client), BETA until one is seen in game.
+ns.ADDED[#ns.ADDED + 1] = { stamp = "attune1", values = { attune = true } }
+CQ.ATTUNE = {
+  [6502] = "Onyxia's Lair", [6602] = "Onyxia's Lair",          -- Drakefire Amulet (A) / Blood of the Black Dragon Champion (H)
+  [7848] = "Molten Core",                                       -- Attunement to the Core
+  [7761] = "Blackwing Lair",                                    -- Blackhand's Command
+  [4742] = "Upper Blackrock Spire", [4743] = "Upper Blackrock Spire", -- Seal of Ascension, both steps
+  [5505] = "Scholomance", [5511] = "Scholomance",               -- The Key to Scholomance (A / H)
+  [3802] = "Blackrock Depths",                                  -- Dark Iron Legacy: the Shadowforge Key
+  [7046] = "Maraudon",                                          -- The Scepter of Celebras
+}
+
+--- Which trigger a carried quest shoots under ("attune" or "classquest"), and its fallback name.
+function CQ.KindOf(id, how)
+  if how == "attune" or CQ.ATTUNE[id] then
+    return "attune", CQ.ATTUNE[id] and (CQ.ATTUNE[id] .. " attunement") or "an attunement"
+  end
+  return "classquest", "a class quest"
+end
 
 local function plain(v)
   if v == nil then return nil end
@@ -79,8 +105,9 @@ function CQ.ClassName()
   return type(name) == "string" and name or nil
 end
 
---- Is this quest a class quest? Answers how we know ("tag", "header", "known") or nil.
+--- Is this quest one we watch? Answers how we know ("attune", "tag", "header", "known") or nil.
 function CQ.IsClass(id, header)
+  if CQ.ATTUNE[id] then return "attune" end                   -- a door, before anything is asked of the client
   local q = QL()
   if q and q.GetQuestTagInfo then
     local ok, tag = pcall(q.GetQuestTagInfo, id)
@@ -170,7 +197,8 @@ function CQ.Check()
     if not w.done and not w.goneAt and CQ.Done(id) then
       w.done = true
       if w.work == false then return nil, "a class quest with nothing to do" end
-      local entry, why = M.Shoot("classquest", tostring(w.title or "a class quest") .. " - done", nil, { quest = id })
+      local kind, name = CQ.KindOf(id, w.how)
+      local entry, why = M.Shoot(kind, tostring(w.title or name) .. " - done", nil, { quest = id })
       if entry then w.shot = true end
       return entry, why
     end
@@ -185,8 +213,9 @@ function CQ.TurnedIn(id)
   local book = CQ.Book()
   local w = book[id]
   book[id] = nil
+  local big = CQ.KNOWN[id] or CQ.ATTUNE[id]
   if not w then
-    if not CQ.KNOWN[id] then return nil, "not a class quest we carried" end
+    if not big then return nil, "not a class quest we carried" end
     local q = QL()
     local title
     if q and q.GetTitleForQuestID then
@@ -195,8 +224,9 @@ function CQ.TurnedIn(id)
     end
     w = { title = title, shot = true }
   end
-  if not (w.shot or CQ.KNOWN[id]) then return nil, "a class quest with nothing to do" end
-  return M.Shoot("classquest", tostring(w.title or "a class quest") .. " - turned in", nil, { quest = id })
+  if not (w.shot or big) then return nil, "a class quest with nothing to do" end
+  local kind, name = CQ.KindOf(id, w.how)
+  return M.Shoot(kind, tostring(w.title or name) .. " - turned in", nil, { quest = id })
 end
 
 --- M.Decide's quest branch (Memories.lua).

@@ -39,6 +39,8 @@ local TRIGGERS = {
   { key = "group",       label = "group photos",          on = false, word = "Group photo" },
   -- 11 Dec 2026 (Core/ClassQuest.lua): the moment a class quest is done, and its turn-in
   { key = "classquest",  label = "class quests",          on = true, word = "Class quest" },
+  -- 11 Dec 2026 (same file): the quests that open a raid or a dungeon - Drakefire Amulet, Seal of Ascension...
+  { key = "attune",      label = "attunements and dungeon keys", on = true, word = "Attunement" },
 }
 M.TRIGGERS = TRIGGERS
 M.WORDS = { manual = "By hand", share = "Share card" }    -- a share card (Share.lua) is no trigger: always by hand

@@ -72,7 +72,8 @@ end
 
 -- THE POSE OF THE MOMENT: the client's animation ids (BiS Gamba's and ADVENT's, seen in game)
 J.POSE = { levelup = 68, boss = 82, loot = 64, achievement = 80, death = 1, duel = 82, zone = 84, exalted = 113,
-           candid = 0, manual = 67, first = 68, gamba = 70, group = 67, classquest = 113 }
+           candid = 0, manual = 67, first = 68, gamba = 70, group = 67, classquest = 113,
+           attune = 64 }
 -- MORE POSES A MOMENT (11 Dec 2026, Arn: "lets expand the 3d emotes a bit more in the memories"): each kind has a few,
 -- and a memory keeps ONE of them for good (picked by when it was taken, J.PoseFor), so two level-ups do not stand
 -- alike and the same memory never changes. Click yourself on the postcard for the next one. Ids are the emotes BiS
@@ -94,6 +95,7 @@ J.POSES = {
   gamba = { 70, 68, 69, 82 },                   -- laugh, cheer, dance, flex
   group = { 67, 68, 80, 69 },                   -- wave, cheer, applaud, dance
   classquest = { 113, 52, 75, 74, 66 },         -- salute, cast all around, kneel, roar, bow
+  attune = { 64, 113, 84, 68 },                 -- exclaim, salute, point (at the door), cheer
 }
 -- whoever killed you stands over you: a few of theirs (a creature may have none - J.Look asks HasAnimation first)
 J.GLOAT = { 70, 74, 82, 53 }                    -- laugh, roar, flex, battle roar
