@@ -329,7 +329,7 @@
            <b>Upload</b>.</p>
       </div>
       <p id="where-plain">Click <b>Choose your WoW folder</b> and pick the folder with <code>Screenshots</code> and
-         <code>WTF</code> in it &mdash; usually <code>C:\Program Files (x86)\World of Warcraft\_classic_beta_</code>.</p>
+         <code>WTF</code> in it &mdash; usually <code>C:\Program Files (x86)\World of Warcraft\_forever_</code>.</p>
       <p><label class="btn pick">Choose your WoW folder
          <input type="file" id="pics" webkitdirectory directory multiple></label></p>
       <p class="small"><b>3.</b> Your browser then asks to "upload" thousands of files. Say yes: that is its word for
@@ -341,7 +341,7 @@
     <details class="small" style="margin-top:18px;max-width:760px">
       <summary>WoW is somewhere else, or it does not work?</summary>
       <p>It is the folder with <code>Screenshots</code> and <code>WTF</code> in it &mdash; on another drive
-         it might be <code>D:\Games\World of Warcraft\_classic_beta_</code>. You can also drop the
+         it might be <code>D:\Games\World of Warcraft\_forever_</code>. You can also drop the
          <code>Screenshots</code> folder and the notes file separately; the notes are
          <code>WTF\Account\(your account)\SavedVariables\BiSMemories.lua</code>.</p>
       <p>Captions appear after you log out or <code>/reload</code> in game &mdash; that is when WoW writes
@@ -372,7 +372,8 @@ var who = "";        // one character's memories ("" = everyone's), from the pic
 // THE KINDS IN PLAIN WORDS - the same words as the game's journal (Core/Memories.lua M.WORDS)
 var WORDS = { levelup: "Level up", boss: "Boss", loot: "Loot", achievement: "Achievement", death: "Death",
               duel: "Duel", zone: "New place", exalted: "Exalted", candid: "Candid", first: "First",
-              gamba: "Gamba", group: "Group photo", manual: "By hand", share: "Share card", classquest: "Class quest" };
+              gamba: "Gamba", group: "Group photo", manual: "By hand", share: "Share card", classquest: "Class quest",
+              attune: "Attunement" };
 function word(r) { return WORDS[r] || r || ""; }
 
 // WoWScrnShot_091926_165152.jpg -> 19 Sep 2026, 16:51:52. The client names them MMDDYY_HHMMSS,
@@ -897,6 +898,38 @@ function kindOf(path) {
   return null;
 }
 
+/* EVERY ACCOUNT'S NOTES (Arn, 11 Dec 2026: "i dont see my alt screenshots on here i think we need a character
+   selector"). Forever gives one game two account folders (his main in one, the alts in the other), each with its
+   own BiSMemories.lua, and the pictures share one Screenshots folder. The page used to read only the newest file,
+   so the alts' pictures had no captions and the WHOSE picker (people) never saw a second name. Now every account's
+   notes are read and joined: a picture's name is the key, so two accounts never clash; if one ever did, the newer
+   file wins. Pure, so they can be asked questions. */
+// "_forever_/WTF/Account/123456#1/91/Alt-Realm/SavedVariables/BiSMemories.lua" -> "123456#1"
+function accountOf(path) {
+  var parts = String(path || "").replace(/\\/g, "/").split("/");
+  for (var i = 0; i < parts.length - 1; i++) if (/^Account$/i.test(parts[i])) return parts[i + 1];
+  return "";
+}
+// [newest notes, ..., oldest notes] -> one set of notes, the newer file's note kept where two name one picture
+function mergeNotes(list) {
+  var out = {};
+  for (var i = list.length - 1; i >= 0; i--) {
+    var n = list[i] || {};
+    for (var k in n) if (Object.prototype.hasOwnProperty.call(n, k)) out[k] = n[k];
+  }
+  return out;
+}
+// [{ path, text }] (characters' copies) -> the newest copy of EACH account, newest first. A copy holds its whole
+// account's notes as of that character's last logout, so the newest one per account is that account's notes.
+function newestPerAccount(copies) {
+  var best = {};
+  copies.forEach(function (c) {
+    var m = /\["stamp"\]=(\d+)/.exec(c.text || ""), at = m ? parseInt(m[1], 10) : 0, a = accountOf(c.path);
+    if (!best[a] || at > best[a].at) best[a] = { text: c.text, at: at, account: a };
+  });
+  return Object.keys(best).map(function (a) { return best[a]; }).sort(function (x, y) { return y.at - x.at; });
+}
+
 /* THE WALK ONLY GOES WHERE THE HALVES CAN BE. A dropped World of Warcraft folder holds tens of thousands of
    files (Data alone is gigabytes); walking all of it would take minutes for nothing. So: into a folder
    named like a game version (_classic_beta_), Screenshots, WTF, Account, an account's own folder and
@@ -991,8 +1024,9 @@ function take(files) {
   var line = [];
   line.push(pics.length ? '<span class="ok">&#10003;</span> <b>' + pics.length + "</b> pictures"
                         : '<span class="no">&#10007;</span> no pictures here');
-  line.push(notesFiles.length ? '<span class="ok">&#10003;</span> the addon\'s notes'
-                              : '<span class="no">&#10007;</span> no notes here (drop the <code>_classic_beta_</code> folder to get them)');
+  line.push(notesFiles.length ? '<span class="ok">&#10003;</span> the addon\'s notes' +
+                                (notesFiles.length > 1 ? " from <b>" + notesFiles.length + "</b> accounts" : "")
+                              : '<span class="no">&#10007;</span> no notes here (drop the <code>_forever_</code> folder to get them)');
   // NOTHING FOUND: what was handed over, and how far the page looked (Arn, 21 Oct 2026: a drag that found
   // nothing, with no way to tell why - a shortcut, the wrong folder, a link all look alike from outside)
   if (!pics.length && !notesFiles.length && P.dropped) {
@@ -1001,7 +1035,7 @@ function take(files) {
               (P.failed ? ", <b>" + P.failed + " the browser would not let it read</b>" : "") +
               (P.err ? ". The browser would not open <b>" + esc(P.errAt) + "</b>: " + esc(P.err) : "") +
               (P.err ? ". Your browser will not read a dragged folder here &mdash; use <b>Choose your WoW folder</b> instead."
-                     : ". Drop the <code>_classic_beta_</code> folder itself, from File Explorer."));
+                     : ". Drop the <code>_forever_</code> folder itself, from File Explorer."));
   }
   if (say) say.innerHTML = line.join(" &nbsp; ");
   rememberPlace(pics, charFiles);              // after the line it adds to
@@ -1012,7 +1046,7 @@ function take(files) {
     busy("building your album &mdash; <b>" + pics.length + "</b> pictures");
     setTimeout(function () { loadFiles(pics); idle(); }, 30);
   };
-  if (notesFiles.length) { busy("reading the notes"); readNotesFile(notesFiles[0], go); } else go();
+  if (notesFiles.length) { busy("reading the notes"); readNotesFiles(notesFiles, go); } else go();
   return { pictures: pics.length, notes: notesFiles.length };
 }
 
@@ -1165,7 +1199,7 @@ function loadCopies(list, done) {
     var sc = document.createElement("script");
     sc.src = rel(list[i]);
     sc.onload = function () {
-      if (typeof window.BiSMemoriesCharDB === "string") got.push(window.BiSMemoriesCharDB);
+      if (typeof window.BiSMemoriesCharDB === "string") got.push({ path: list[i], text: window.BiSMemoriesCharDB });
       sc.remove(); next(i + 1);
     };
     sc.onerror = function () { sc.remove(); next(i + 1); };
@@ -1174,14 +1208,13 @@ function loadCopies(list, done) {
 }
 function openKept(place) {
   busy("opening your album");
-  loadCopies(place.chars || [], function (texts) {
-    // the newest copy: the character who logged out last wrote the whole account's notes
-    var best = null, bestAt = -1;
-    texts.forEach(function (t) {
-      var m = /\["stamp"\]=(\d+)/.exec(t), at = m ? parseInt(m[1], 10) : 0;
-      if (at > bestAt) { best = t; bestAt = at; }
-    });
-    if (best) { notes = readNotes(best); keptAt = bestAt * 1000; showKept(); }
+  loadCopies(place.chars || [], function (copies) {
+    // the newest copy OF EACH ACCOUNT: the character who logged out last wrote that account's notes
+    var accounts = newestPerAccount(copies), bestAt = accounts.length ? accounts[0].at : -1;
+    if (accounts.length) {
+      notes = mergeNotes(accounts.map(function (a) { return readNotes(a.text); }));
+      keptAt = bestAt * 1000; showKept();
+    }
     var names = (place.pics || []).slice(), seen = {}, ext = ".jpg";
     names.forEach(function (n) { seen[n.replace(/\.[a-z]+$/i, "")] = true; var e = /\.[a-z]+$/i.exec(n); if (e) ext = e[0]; });
     Object.keys(notes).forEach(function (stem) { if (!seen[stem]) names.push(stem + ext); });
@@ -1309,18 +1342,24 @@ function showKept() {
   if (fg) fg.onclick = forget;
 }
 
-function readNotesFile(f, then) {
-  var r = new FileReader();
-  r.onload = function () {
-    notes = readNotes(String(r.result || ""));
-    shots.forEach(function (s) { s.note = notes[s.name.replace(/\.[a-z]+$/i, "")] || null; });
-    keptFrom = "folder";
-    remember(notes);
-    if (then) then(); else render();
-  };
-  r.readAsText(f);
+// every account's notes file, newest first, joined (mergeNotes) - then the same as one file
+function readNotesFiles(files, then) {
+  var texts = [];
+  (function next(i) {
+    if (i >= files.length) {
+      notes = mergeNotes(texts.map(readNotes));
+      shots.forEach(function (s) { s.note = notes[s.name.replace(/\.[a-z]+$/i, "")] || null; });
+      keptFrom = "folder";
+      remember(notes);
+      if (then) then(); else render();
+      return;
+    }
+    var r = new FileReader();
+    r.onload = function () { texts.push(String(r.result || "")); next(i + 1); };
+    r.onerror = function () { next(i + 1); };
+    r.readAsText(files[i]);
+  })(0);
 }
-
 // Last visit's notes, before anything is picked. The pictures load later and take their captions
 // from `notes` as they go (loadFiles), so there is nothing to re-attach here.
 (function () {
