@@ -115,6 +115,12 @@ Read ../_bisdev/CLAUDE.md first.
   past that; the group is a block of its own (clean) or a row (tall pass) / cell (wide pass). `SHARE_SHOW` (guild,
   level, date, group) kept in `sharePick.show`. Notes keep `guild` (`M.Guild`), `role` and `withRole` (`M.Role`: the
   role the group set, else a raid's MAINTANK; never guessed from the class) since 12 Dec.
+  WHO WAS THERE BY ROLE (12 Dec 2026, Arn picked B of three crew sketches - "it shows full names"): the album reads
+  `class`, `role`, `withClass`, `withRole` (`listOf`, false kept place for place); `shareWords` gives `team` (you first);
+  `shareTeam` draws rows TANK / HEAL / DPS / GROUP (`shareTeamRows`; a note with no roles = one row in class order), each
+  person a class-coloured tag (`SHARE_CLASS`: WAR/PRI...; Blizzard's icons are not ours) + the name in class colour (ink
+  on paper); shrinks to 60% / 17 px, then the fewest dropped for "+N more" (`shareTeamLay`). The clean look gives the
+  team its room first (`shareTeamNeed`); the wide pass gives it a column, the tall pass a taller ticket for a raid.
   `dev/album-test.js` (node, by hand) lays out 72 cards and keeps every word on the card, off the picture, apart.
 - `UI/Options.lua` (`ns.CFG`): BiSTheme's options window in two columns, the minimap button (kit standard, Minimap
   minor 5: left = journal, right = `CFG.Toggle`, our own options window - right-click again closes it, never the
