@@ -451,7 +451,31 @@ end
 H.eq(#M.Log(), 3, "the log is capped")
 H.eq(M.Log()[1].detail, "note 5", "newest first")
 H.ok(rawequal(M.Log(), _G.BiSMemoriesDB.log), "and lives in SavedVariables, so it survives a logout")
-_G.BiSMemoriesDB.keep = 250
+_G.BiSMemoriesDB.keep = 1000
+
+-- MORE NOTES (Arn, 11 Dec 2026: "why do we have a limit on notes wont they fill up when they have a lot of
+-- characters?"): one notebook per account; 250 filled in five weeks. Old 250 -> 1000 once; a player's own number stays.
+do
+  local was = _G.BiSMemoriesDB
+  H.eq(NS.KEEP, 1000, "the notebook holds 1000 notes now")
+  _G.BiSMemoriesDB = { keep = 250 }
+  H.ok(NS.KeepMore() == true and _G.BiSMemoriesDB.keep == 1000, "a save on the old 250 gets 1000")
+  _G.BiSMemoriesDB.keep = 250
+  H.ok(NS.KeepMore() == false and _G.BiSMemoriesDB.keep == 250, "once: a later 250 is the player's own and stays")
+  _G.BiSMemoriesDB = { keep = 500 }
+  NS.KeepMore()
+  H.eq(_G.BiSMemoriesDB.keep, 500, "a number the player chose is never touched")
+  _G.BiSMemoriesDB = {}
+  NS.KeepMore()
+  H.eq(_G.BiSMemoriesDB.keep, 1000, "a new save gets 1000")
+  _G.BiSMemoriesDB = was
+  local n0, clock0 = #M.Log(), clock
+  for i = 1, 260 - n0 do clock = clock + 100 M.Shoot("manual", "fill " .. i) end
+  H.eq(#M.Log(), 260, "260 notes all stay (the old cap would have dropped 10)")
+  for i = #M.Log(), n0 + 1, -1 do table.remove(M.Log(), 1) end
+  clock = clock0 + 100
+  M.Mark()   -- the clock back where the later tests expect it
+end
 
 H.section("/bism (and /memories)")
 H.ok(type(_G.SlashCmdList.BISMEMORIES) == "function", "slash registered")

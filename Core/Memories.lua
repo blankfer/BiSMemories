@@ -52,7 +52,7 @@ local DEFAULTS = {
   sound = false,      -- a click, so you know it fired (the client only clicks for PrintScreen); 1.0: off to start
   gap = 8,            -- seconds between shots, so one loot burst is not forty pictures
   delay = 0.6,        -- let the client finish drawing the moment (the ding, the corpse, the loot)
-  keep = 250,         -- entries in the log; the pictures themselves are never touched
+  keep = 1000,        -- entries in the log (250 until 11 Dec 2026 - ns.KeepMore); the pictures are never touched
   candidEvery = 7 * 24 * 60 * 60,   -- a week, in seconds
   candidWindow = 45 * 60,           -- taken at a random moment inside this much play, not on login
   lootQuality = 4,    -- 4 = epic. 3 = rare, if you want more of them
@@ -757,7 +757,7 @@ function M.Mark() lastShot = (GetTime and GetTime()) or 0 end
 function M.Keep(entry)
   local log = M.Log()
   table.insert(log, 1, entry)
-  for i = #log, (db().keep or 250) + 1, -1 do log[i] = nil end
+  for i = #log, (db().keep or 1000) + 1, -1 do log[i] = nil end
   if ns.J and ns.J.Touch then ns.J.Touch() end
   if ns.Pins and ns.Pins.Update then pcall(ns.Pins.Update) end
   return entry

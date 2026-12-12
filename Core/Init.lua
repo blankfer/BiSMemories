@@ -215,6 +215,20 @@ function ns.WriteAdded()
   return n
 end
 
+--- MORE NOTES (11 Dec 2026). Arn: "why do we have a limit on notes wont they fill up when they have a lot of
+--- characters?" They do: the log is ONE notebook for every character on the account, and his main's filled its 250 in
+--- five weeks, pushing old captions out (the pictures stay; their words went). The limit exists because the client
+--- reads the whole save at every login and writes it at every /reload and logout, ~1 KB a note. 1000 now (~1 MB).
+--- A save still on the old 250 gets 1000, once (stamp keep1000); any other number was a player's own and stays.
+ns.KEEP_WAS, ns.KEEP = 250, 1000
+function ns.KeepMore()
+  local d = BiSMemoriesDB
+  if type(d) ~= "table" or d.keep1000 then return false end
+  if d.keep == nil or d.keep == ns.KEEP_WAS then d.keep = ns.KEEP end
+  d.keep1000 = true
+  return true
+end
+
 -- the shared BiS channel: no setting of this addon may gate it; only /biscomm off does,
 -- and that choice survives a logout here
 ns.Comm = {}
@@ -253,6 +267,7 @@ f:SetScript("OnEvent", function(_, event, name)
     ns.rescued = ns.MirrorIn()                       -- before db(), so the log is there to find
     ns.firstRun = ns.Forever10(acct0, char0)         -- before db() too: a new install, or an old save frozen
     ns.WriteAdded()                                  -- the settings added since 1.0, written in once
+    ns.KeepMore()                                    -- 250 notes -> 1000, once (11 Dec 2026)
     db()
     ns.Comm.Boot()
     if ns.M and ns.M.Start then ns.M.Start() end     -- the camera, once the DB exists

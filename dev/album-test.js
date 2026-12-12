@@ -11,7 +11,7 @@ function grab(name) {
   const end = all.indexOf("\n}", at);
   return all.slice(at, end + 2);
 }
-const names = ["readNotes", "entryAround", "withOf", "cropOf", "accountOf", "mergeNotes", "newestPerAccount", "kindOf"];
+const names = ["readNotes", "entryAround", "withOf", "cropOf", "accountOf", "mergeNotes", "copiesNewestFirst", "kindOf"];
 const ctx = { IMAGE: /\.(jpe?g|png|tga)$/i };
 vm.createContext(ctx);
 vm.runInContext(names.map(grab).join("\n"), ctx);
@@ -22,11 +22,27 @@ ok(ctx.accountOf("WTF\\Account\\MYACCOUNT\\SavedVariables\\BiSMemories.lua") ===
 ok(ctx.accountOf("x.lua") === "", "no account");
 const m = ctx.mergeNotes([{ a: 1, b: "new" }, { b: "old", c: 3 }]);
 ok(m.a === 1 && m.b === "new" && m.c === 3, "merge: union, the newer wins");
-const n = ctx.newestPerAccount([
+const n = ctx.copiesNewestFirst([
   { path: "WTF/Account/A/91/x/SavedVariables/BiSMemories.lua", text: '["stamp"]=100' },
   { path: "WTF/Account/A/91/y/SavedVariables/BiSMemories.lua", text: '["stamp"]=300' },
   { path: "WTF/Account/B/91/z/SavedVariables/BiSMemories.lua", text: '["stamp"]=200' }]);
-ok(n.length === 2 && n[0].account === "A" && n[0].at === 300 && n[1].account === "B", "newest per account, newest first");
+ok(n.length === 3 && n[0].at === 300 && n[1].at === 200 && n[2].at === 100 && n[0].account === "A", "every copy, newest first");
+
+// ONE SECOND LATE + OLD COPIES (Arn, 11 Dec 2026: "some memories dont have notes")
+const lctx = {};
+vm.createContext(lctx);
+vm.runInContext("var notes = {};" + ["stamp", "pad2", "stemAt", "noteFor", "stemsOf", "copyText"].map(grab).join("\n"), lctx);
+ok(lctx.stemAt(lctx.stamp("WoWScrnShot_123126_235959")) === "WoWScrnShot_123126_235959", "stemAt is stamp backwards");
+vm.runInContext('notes = { WoWScrnShot_121126_204258: { reason: "boss" }, WoWScrnShot_121126_100000: { reason: "levelup" }, WoWScrnShot_121126_120000: { reason: "own" } };', lctx);
+ok(lctx.noteFor("WoWScrnShot_121126_204259", {}).reason === "boss", "a picture one second late takes its note");
+ok(lctx.noteFor("WoWScrnShot_121126_100003", {}).reason === "levelup", "three seconds late too");
+ok(lctx.noteFor("WoWScrnShot_121126_100004", {}) === null, "four is too far");
+ok(lctx.noteFor("WoWScrnShot_121126_100001", { WoWScrnShot_121126_100000: true }) === null, "never a note whose own picture is there");
+ok(lctx.noteFor("WoWScrnShot_121126_120000", {}).reason === "own", "its own note first");
+ok(lctx.noteFor("WoWScrnShot_121126_120001", {}).reason === "own" && lctx.noteFor("x.jpg", {}) === null, "and a name with no time has none");
+ok(lctx.noteFor("WoWScrnShot_010127_000000", {}) === null, "a new year's first second asks last year's last ones, finds none");
+ok(lctx.copyText('BiSMemoriesCharDB = "{[\\"log\\"]={[1]={[\\"file\\"]=\\"WoWScrnShot_x\\"}}}"\n') === '{["log"]={[1]={["file"]="WoWScrnShot_x"}}}', "a character's copy unwrapped");
+ok(lctx.copyText("") === "", "an empty copy is empty");
 // the real saves, on a machine that has them (argv[3] = a game's WTF/Account folder; skipped without it)
 const W = process.argv[3];
 if (W && fs.existsSync(W)) {
@@ -37,6 +53,21 @@ if (W && fs.existsSync(W)) {
     new Set(Object.values(n).map(x => x.char)).size, "characters"));
   console.log("joined:", Object.keys(joined).length, "notes,", new Set(Object.values(joined).map(x => x.char)).size, "characters");
   ok(Object.keys(joined).length === new Set(each.flatMap(n => Object.keys(n))).size, "joined = every picture of every account");
+  // the old character copies hold captions the account files let go (the 250 cap); one second late finds the rest
+  const copies = [];
+  fs.readdirSync(W).forEach(a => { const r = W + "/" + a + "/91"; if (fs.existsSync(r)) fs.readdirSync(r).forEach(c => {
+    const q = r + "/" + c + "/SavedVariables/BiSMemories.lua"; if (fs.existsSync(q)) copies.push({ mtime: fs.statSync(q).mtimeMs, text: fs.readFileSync(q, "utf8") }); }); });
+  copies.sort((x, y) => y.mtime - x.mtime);
+  const full = ctx.mergeNotes(each.concat(copies.map(c => ctx.readNotes(lctx.copyText(c.text)))));
+  const shots = fs.existsSync(W + "/../../Screenshots") ? fs.readdirSync(W + "/../../Screenshots").filter(f => ctx.IMAGE.test(f)) : [];
+  if (shots.length) {
+    vm.runInContext("notes = " + JSON.stringify(full) + ";", lctx);
+    const have = lctx.stemsOf(shots), stems = shots.map(f => f.replace(/\.[a-z]+$/i, ""));
+    const before = stems.filter(s => joined[s]).length, after = stems.filter(s => lctx.noteFor(s, have)).length;
+    const orphan = Object.keys(full).filter(k => !have[k] && !stems.some(s => lctx.noteFor(s, have) === full[k]));
+    console.log("pictures:", shots.length, "| with a note before:", before, "| now:", after, "| notes with no picture:", orphan.length);
+    ok(after > before, "the old copies and one-second-late notes caption more pictures");
+  }
 }
 // readNotesFiles: every file read, joined, captions on the pictures already loaded
 const rctx = { shots: [{ name: "a.jpg" }, { name: "z.jpg" }], keptFrom: null, remembered: null, rendered: 0,
@@ -44,13 +75,19 @@ const rctx = { shots: [{ name: "a.jpg" }, { name: "z.jpg" }], keptFrom: null, re
   remember: n => { rctx.remembered = n; }, render: () => { rctx.rendered++; },
   FileReader: function () { const r = this; r.readAsText = f => { r.result = f.text; r.onload(); }; } };
 vm.createContext(rctx);
-vm.runInContext("var notes; " + grab("readNotesFiles"), rctx);
+vm.runInContext("var notes; " + ["readNotesFiles", "stamp", "pad2", "stemAt", "noteFor", "stemsOf", "copyText"].map(grab).join("\n"), rctx);
 let called = 0;
 rctx.readNotesFiles([{ text: '{ ["file"] = "a.jpg", ["char"] = "Main-", }' }, { text: '{ ["file"] = "z.jpg", ["char"] = "Alt-", }' }], () => { called++; });
 ok(called === 1, "readNotesFiles: then, once");
 ok(rctx.shots[0].note && rctx.shots[0].note.char === "Main-" && rctx.shots[1].note && rctx.shots[1].note.char === "Alt-",
    "both accounts' captions on the pictures");
 ok(rctx.remembered && rctx.remembered["z"] && rctx.keptFrom === "folder", "and kept for next time");
+// a character's copy fills a caption the account file let go; the account file wins where both have one
+rctx.shots = [{ name: "WoWScrnShot_121126_204259.jpg" }, { name: "WoWScrnShot_120126_100000.jpg" }];
+rctx.readNotesFiles([{ text: '{ ["file"] = "WoWScrnShot_120126_100000", ["char"] = "Main-", }' }], null,
+  [{ lastModified: 1, text: 'BiSMemoriesCharDB = "{[\\"file\\"]=\\"WoWScrnShot_121126_204258\\",[\\"char\\"]=\\"Alt-\\"},{[\\"file\\"]=\\"WoWScrnShot_120126_100000\\",[\\"char\\"]=\\"Old-\\"}"' }]);
+ok(rctx.shots[0].note && rctx.shots[0].note.char === "Alt-", "a copy's caption, one second late, lands");
+ok(rctx.shots[1].note && rctx.shots[1].note.char === "Main-", "the account file beats an old copy");
 
 // THE SHARE PICTURE (11 Dec 2026): the words a note gives the card, and the layout - every word on the card, off the
 // picture, clear of every other word, big enough to read - for both looks, every size, three monitor shapes

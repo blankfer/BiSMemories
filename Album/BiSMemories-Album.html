@@ -1124,10 +1124,11 @@ document.getElementById("clear").onclick = function () {
 // the album from names alone: the picture is loaded from beside the page; a deleted one hides itself
 function loadNames(names) {
   shots = [];
+  var have = stemsOf(names);
   names.forEach(function (n) {
     if (!/\.(jpe?g|png|tga)$/i.test(n)) return;
     var base = n.replace(/\.[a-z]+$/i, "");
-    shots.push({ file: null, name: n, url: rel("Screenshots/" + n), at: stamp(n), note: notes[base] || null });
+    shots.push({ file: null, name: n, url: rel("Screenshots/" + n), at: stamp(n), note: noteFor(base, have) });
   });
   shots.sort(function (a, b) {
     if (!a.at && !b.at) return a.name < b.name ? 1 : -1;
@@ -1140,11 +1141,12 @@ function loadNames(names) {
 
 function loadFiles(files) {
   shots = [];
+  var have = stemsOf(files);
   files.forEach(function (f) {
     if (!/\.(jpe?g|png|tga)$/i.test(f.name)) return;
     var base = f.name.replace(/\.[a-z]+$/i, "");
     shots.push({ file: f, name: f.name, url: URL.createObjectURL(f),
-                 at: stamp(f.name), note: notes[base] || null });
+                 at: stamp(f.name), note: noteFor(base, have) });
   });
   // newest first, and undated ones last rather than dumped at the top
   shots.sort(function (a, b) {
@@ -1196,15 +1198,45 @@ function mergeNotes(list) {
   }
   return out;
 }
-// [{ path, text }] (characters' copies) -> the newest copy of EACH account, newest first. A copy holds its whole
-// account's notes as of that character's last logout, so the newest one per account is that account's notes.
-function newestPerAccount(copies) {
-  var best = {};
-  copies.forEach(function (c) {
-    var m = /\["stamp"\]=(\d+)/.exec(c.text || ""), at = m ? parseInt(m[1], 10) : 0, a = accountOf(c.path);
-    if (!best[a] || at > best[a].at) best[a] = { text: c.text, at: at, account: a };
-  });
-  return Object.keys(best).map(function (a) { return best[a]; }).sort(function (x, y) { return y.at - x.at; });
+// [{ path, text }] (characters' copies) -> EVERY copy, newest first. A copy holds its whole account's notes as of
+// that character's last logout - and the game keeps only the newest `keep` notes (250 until 1.x), so an OLD copy
+// still holds captions the account's own file has since let go (Arn's 11 Dec album: 181 of them, in a copy from
+// 28 Nov). Joined newest first (mergeNotes), each note comes from the newest copy that has it.
+function copiesNewestFirst(copies) {
+  return copies.map(function (c) {
+    var m = /\["stamp"\]=(\d+)/.exec(c.text || ""), at = m ? parseInt(m[1], 10) : 0;
+    return { text: c.text, at: at, account: accountOf(c.path) };
+  }).sort(function (x, y) { return y.at - x.at; });
+}
+// a character's copy as it lies on disk: BiSMemoriesCharDB = "<the notes, as a Lua string>" -> the notes' own text
+function copyText(raw) {
+  var t = String(raw || ""), a = t.indexOf('"'), b = t.lastIndexOf('"');
+  if (a < 0 || b <= a) return "";
+  return t.slice(a + 1, b).replace(/\\(.)/g, function (_, c) { return c === "n" ? "\n" : c; });
+}
+
+/* ONE SECOND LATE (Arn, 11 Dec 2026: "some memories dont have notes"). The addon names the picture by the clock the
+   moment it asks for it (shotStem); the game writes the file when it is done - sometimes the next second. 18 of his
+   297 notes named a file one second before the real one. A picture with no note of its own takes the note named 1-3
+   seconds before it, if no picture has that name. */
+function stemAt(d) {
+  return "WoWScrnShot_" + pad2(d.getMonth() + 1) + pad2(d.getDate()) + pad2(d.getFullYear() % 100) + "_" +
+    pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+}
+function noteFor(stem, have) {
+  if (notes[stem]) return notes[stem];
+  var d = stamp(stem);
+  if (!d) return null;
+  for (var off = 1; off <= 3; off++) {
+    var c = stemAt(new Date(d.getTime() - off * 1000));
+    if (notes[c] && !(have && have[c])) return notes[c];
+  }
+  return null;
+}
+function stemsOf(list) {
+  var have = {};
+  list.forEach(function (x) { have[String(x.name || x).replace(/\.[a-z]+$/i, "")] = true; });
+  return have;
 }
 
 /* THE WALK ONLY GOES WHERE THE HALVES CAN BE. A dropped World of Warcraft folder holds tens of thousands of
@@ -1323,7 +1355,7 @@ function take(files) {
     busy("building your album &mdash; <b>" + pics.length + "</b> pictures");
     setTimeout(function () { loadFiles(pics); idle(); }, 30);
   };
-  if (notesFiles.length) { busy("reading the notes"); readNotesFiles(notesFiles, go); } else go();
+  if (notesFiles.length || charFiles.length) { busy("reading the notes"); readNotesFiles(notesFiles, go, charFiles); } else go();
   return { pictures: pics.length, notes: notesFiles.length };
 }
 
@@ -1486,15 +1518,21 @@ function loadCopies(list, done) {
 function openKept(place) {
   busy("opening your album");
   loadCopies(place.chars || [], function (copies) {
-    // the newest copy OF EACH ACCOUNT: the character who logged out last wrote that account's notes
-    var accounts = newestPerAccount(copies), bestAt = accounts.length ? accounts[0].at : -1;
+    // every copy, newest first: each account's newest wrote its notes; older ones still hold captions it let go
+    var accounts = copiesNewestFirst(copies), bestAt = accounts.length ? accounts[0].at : -1;
     if (accounts.length) {
       notes = mergeNotes(accounts.map(function (a) { return readNotes(a.text); }));
       keptAt = bestAt * 1000; showKept();
     }
     var names = (place.pics || []).slice(), seen = {}, ext = ".jpg";
     names.forEach(function (n) { seen[n.replace(/\.[a-z]+$/i, "")] = true; var e = /\.[a-z]+$/i.exec(n); if (e) ext = e[0]; });
-    Object.keys(notes).forEach(function (stem) { if (!seen[stem]) names.push(stem + ext); });
+    // a note whose picture is not on the list yet (taken since the last drag) - unless its picture is one second late
+    var late = function (stem) {
+      var d = stamp(stem);
+      for (var off = 1; d && off <= 3; off++) if (seen[stemAt(new Date(d.getTime() + off * 1000))]) return true;
+      return false;
+    };
+    Object.keys(notes).forEach(function (stem) { if (!seen[stem] && !late(stem)) names.push(stem + ext); });
     loadNames(names);
     idle();
     var kept = document.getElementById("kept");
@@ -1620,21 +1658,26 @@ function showKept() {
 }
 
 // every account's notes file, newest first, joined (mergeNotes) - then the same as one file
-function readNotesFiles(files, then) {
+// every account's notes file, newest first, then every character's copy, newest first: the copies only fill in
+// captions the account files have let go (the game keeps the newest `keep`)
+function readNotesFiles(files, then, copies) {
   var texts = [];
+  copies = (copies || []).slice().sort(function (a, b) { return (b.lastModified || 0) - (a.lastModified || 0); });
+  var list = files.concat(copies), first = files.length;
   (function next(i) {
-    if (i >= files.length) {
+    if (i >= list.length) {
       notes = mergeNotes(texts.map(readNotes));
-      shots.forEach(function (s) { s.note = notes[s.name.replace(/\.[a-z]+$/i, "")] || null; });
+      var have = stemsOf(shots);
+      shots.forEach(function (s) { s.note = noteFor(s.name.replace(/\.[a-z]+$/i, ""), have); });
       keptFrom = "folder";
       remember(notes);
       if (then) then(); else render();
       return;
     }
     var r = new FileReader();
-    r.onload = function () { texts.push(String(r.result || "")); next(i + 1); };
+    r.onload = function () { var t = String(r.result || ""); texts.push(i < first ? t : copyText(t)); next(i + 1); };
     r.onerror = function () { next(i + 1); };
-    r.readAsText(files[i]);
+    r.readAsText(list[i]);
   })(0);
 }
 // Last visit's notes, before anything is picked. The pictures load later and take their captions
