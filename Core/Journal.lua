@@ -55,9 +55,10 @@ J.DEAD, J.BOSS_CAM = 6, 1.5
 -- bosses whose death pose hides them stand instead (npc ids). Ragnaros sinks into his lava: BiS Studio's first picture
 -- (12 Dec 2026) showed a lone flame where he should lie.
 J.UPRIGHT = { [11502] = true }
--- bosses whose camera is left as the client draws them (npc ids): stood back J.BOSS_CAM, a model as big as Ragnaros
--- shrinks to a speck (Arn, 12 Dec 2026: "ragnaros appears normal size and then it goes tiny")
-J.OWN_CAM = { [11502] = true }
+-- bosses with a camera of their own (npc id -> distance; no portrait zoom): the usual J.BOSS_CAM shrank Ragnaros to a
+-- speck (Arn, 12 Dec 2026: "ragnaros appears normal size and then it goes tiny"); left alone he overflows the top
+-- ("a little better"); so a step back only, UNVERIFIED until the studio's next picture
+J.OWN_CAM = { [11502] = 1.3 }
 -- a death: your camera stands back so you, lying, are all in and clear of your nameplate (Arn, 12 Dec 2026, from the
 -- studio's picture: "move the camera back on deaths"); any other memory the client's own distance (1)
 J.DEATH_CAM = 1.6
@@ -901,7 +902,10 @@ function J.Look(m, e)
     end
   end
   pcall(m.SetAnimation, m, anim)
-  if not (type(e) == "table" and J.OWN_CAM[tonumber(e.npc) or 0]) then
+  local own = type(e) == "table" and J.OWN_CAM[tonumber(e.npc) or 0]
+  if own then
+    pcall(m.SetCamDistanceScale, m, own)
+  else
     pcall(m.SetPortraitZoom, m, 0)
     pcall(m.SetCamDistanceScale, m, J.BOSS_CAM)
   end
@@ -1008,6 +1012,7 @@ end
 -- AT THE FEET (Arn, 12 Dec, on the first look in game: over the head "is gonna cause a lot of overlapping issues"): both
 -- plates sit on the floor under their model, J.PLATE_FLOOR px up from its bottom - standing or lying
 J.PLATE_W, J.PLATE_BAR, J.PLATE_FLOOR = 150, 12, 2
+J.WORD_UNDER = 80          -- the fill reaches under the whole word from this % on (the word is centred, ~70% wide)
 J.SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"   -- the raid skull, at the fallen bar's left end
 --- THE BRAG (12 Dec 2026, Arn: "since we cant find our health maybe we do a joke/silly line % like owning 100% easy
 --- 100% no sweat 100% 1 shot 75% a lil random but not accurate just as a joke"): your standing bar after a boss kill
@@ -1083,8 +1088,10 @@ function J.Plates(e, p)
         pl.fill:SetWidth(math.max(1, (J.PLATE_W - 2) * (tonumber(s.pct) or 100) / 100))   -- to the brag's number
         pl.fill:Show()
         pl.edge:SetColorTexture(c.r, c.g, c.b)
-        -- the word dark on a light colour (druid, priest, rogue...), white on a dark one (shaman blue, warlock)
-        pl.word:SetTextColor(J.Glass((0.299 * c.r + 0.587 * c.g + 0.114 * c.b) >= 0.5 and "black" or "white"))
+        -- the word dark on a light colour (druid, priest, rogue...), white on a dark one (shaman blue, warlock) - and
+        -- white whenever the fill stops short of the word (CLOSE CALL - 12%: black on the empty well, the studio's picture)
+        local light = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) >= 0.5
+        pl.word:SetTextColor(J.Glass(light and (tonumber(s.pct) or 100) >= J.WORD_UNDER and "black" or "white"))
       else
         pl.fill:Hide()
       end

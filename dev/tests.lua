@@ -1831,6 +1831,10 @@ end
     J.Plates(shot, f.post)
     H.ok(strip(pl.you.word._text) == "ONE SHOT - 75%" and math.abs((pl.you.fill._w or 0) - (J.PLATE_W - 2) * 0.75) < 0.5,
          "ONE SHOT - 75%: three quarters filled", tostring((pl.you.fill._w or 0)))
+    H.ok(pl.you.word._color and pl.you.word._color[1] > 0.9, "the fill stops short of the word: the word white, even on a light colour")
+    shot.at = 10                                                    -- J.BRAG[11]: GG EZ - 100%
+    J.Plates(shot, f.post)
+    H.ok(pl.you.word._color and pl.you.word._color[1] < 0.1, "filled under the whole word: dark again")
     _G.RAID_CLASS_COLORS = { DRUID = { r = 0, g = 0.44, b = 0.87 } }        -- shaman blue (Chainheal's)
     J.Plates(druid, f.post)
     H.ok(pl.you.word._color and pl.you.word._color[1] > 0.9, "and white on a dark one (shaman blue)")
@@ -4875,7 +4879,8 @@ end)()
   local m = model()
   J.Look(m, { reason = "boss", npc = 11502 })
   H.eq(m.anim, 0, "Ragnaros stands")
-  H.ok(m.cam == nil and m.lookedFor, "and his camera is left as the client drew him (stood back he is a speck) - still marked drawn")
+  H.ok(m.cam == J.OWN_CAM[11502] and m.cam < J.BOSS_CAM and m.lookedFor,
+       "and his camera only a step back (the usual stand-back made him a speck) - still marked drawn")
   m = model()
   J.Look(m, { reason = "boss", npc = 12118 })
   H.eq(m.cam, J.BOSS_CAM, "any other boss: the camera stands back")
