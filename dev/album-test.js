@@ -194,7 +194,7 @@ console.log("share picture: " + layouts + " layouts, " + words + " words placed"
   ok(said.some(t => /saved/.test(t)), "and it says so", said.join(" | "));
   ok(clipped[0] === "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Screenshots\\WoWScrnShot_120626_102629.jpg",
      "the pick: the picture's whole path on the clipboard first", clipped[0]);
-  ok(said.some(t => /Ctrl\+V<\/b>, then <b>Enter/.test(t)), "and the words say Ctrl+V, Enter", said.join(" | "));
+  ok(said.some(t => /<b>File name<\/b> at the bottom.*Ctrl\+V.*not the bar at the top.*<b>Enter/.test(t)), "and the words say where: File name at the bottom, not the bar at the top (Arn pasted it up there)", said.join(" | "));
   ok(/in your Screenshots folder/.test(dctx.pickSay("x.jpg", false)), "no clipboard: the old words");
   dctx.location = { protocol: "https:", pathname: "/x.html" };
   ok(dctx.shotPath("x.jpg") === "x.jpg", "a page that cannot tell where it is: the name alone");
