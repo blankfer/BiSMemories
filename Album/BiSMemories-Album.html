@@ -382,6 +382,7 @@
     <div class="shareside">
       <div class="sharelab">LOOK</div><div class="sharerow" id="sharelooks"></div>
       <div class="sharelab">SIZE</div><div class="sharerow" id="sharesizes"></div>
+      <div class="sharelab">SHOW</div><div class="sharerow" id="shareshow"></div>
       <label class="sharenames" id="sharenameslab"><input type="checkbox" id="sharenames"> show the names of who was with you</label>
       <div class="sharerow"><button class="sbtn" id="sharesave" type="button">SAVE IMAGE</button>
         <button class="sbtn alt" id="sharecopy" type="button">COPY</button></div>
@@ -500,6 +501,14 @@ function entryAround(text, idx) {
 }
 
 // who was there: ["with"] = { "Chain Healz", "Neg Crotic", } - the names, in order
+// a list kept beside `with`, place for place: ["withClass"] = { "DRUID", false, ... } - a string or false each. Both ways the
+// game writes it (one per line with a comma; the character copy's one line). No such list: null.
+function listOf(block, key) {
+  var m = new RegExp('\\["' + key + '"\\]\\s*=\\s*\\{([^}]*)\\}').exec(block);
+  if (!m) return null;
+  return m[1].split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x !== ""; })
+    .map(function (x) { var q = /^"(.*)"$/.exec(x); return q ? q[1] : false; });
+}
 function withOf(block) {
   var m = /\["with"\]\s*=\s*\{([^}]*)\}/.exec(block);
   if (!m) return [];
@@ -540,6 +549,9 @@ function readNotes(text) {
       zone: get(block, "zone"), detail: get(block, "detail"),
       reason: get(block, "reason"), level: get(block, "level"), char: get(block, "char"),
       with: withOf(block), crop: cropOf(block),
+      // (12 Dec 2026) who you were and who did what: the guild, your class and role, each member's class and role
+      guild: get(block, "guild"), class: get(block, "class"), role: get(block, "role"),
+      withClass: listOf(block, "withClass"), withRole: listOf(block, "withRole"),
       hidden: /\["hidden"\]\s*=\s*true/.test(block)
     };
   }
@@ -754,6 +766,28 @@ function copyCard(s, cv) {
 // me click the screenshot" - and nothing was saved). A canvas that has held a picture the page opened by itself is
 // marked for good; drawing the picked file over it does not clear the mark. So after a pick the drawing goes onto a
 // fresh canvas, put in the old one's place (same id and class).
+// THE PICTURE'S PATH ON THE CLIPBOARD (Arn, 11 Dec 2026: "can we not prefill this search to only show the picture in
+// folder? or save the last part to the file name so i can just paste it"). The file window is Windows' own - a page
+// cannot type into it - but the click that opens it may write the clipboard first: then Ctrl+V and Enter pick it.
+// The whole path (the dialog takes one anywhere), or the name alone when the page cannot tell where it is.
+function shotPath(name) {
+  var w = whereAmI();
+  return w ? w.parent + "\\" + w.ver + "\\Screenshots\\" + name : name;
+}
+function clipPath(name) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(shotPath(name)).catch(function () {});
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function pickSay(name, clipped) {
+  return "your browser shows this picture but will not hand it over &mdash; pick it once: <b>" + esc(name) + "</b>" +
+    (clipped ? " &mdash; its path is on your clipboard: paste it into <b>File name</b> at the bottom of the window (<b>Ctrl+V</b>, not the bar at the top), then <b>Enter</b>"
+             : " in your Screenshots folder");
+}
 function freshCanvas(cv) {
   var nu = cv.cloneNode(false);
   if (cv.parentNode) cv.parentNode.replaceChild(nu, cv);
@@ -773,8 +807,7 @@ function pickCard(s, cv, then) {
       else { busy("picked &mdash; press <b>COPY</b> again"); document.getElementById("track").className = "track done"; }
     });
   };
-  busy("your browser lets this page show that picture but not hand it over &mdash; pick it once: <b>" + esc(s.name) +
-       "</b> in your Screenshots folder");
+  busy(pickSay(s.name, clipPath(s.name)));
   document.getElementById("track").className = "track done";
   inp.click();
 }
@@ -889,32 +922,82 @@ var SHARE_INK = { teal: "#1f4f57", walnut: "#4a2e1c", paper: "#ece2c9", stub: "#
 function plainOf(t) {
   return String(pretty(t)).replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
-function shareWords(s, names) {
+// `show` (12 Dec 2026, Arn: "should have more options, also show guild name"): which lines the card carries - guild,
+// level, date, group - each on unless set false. `names` = the group by name (else a count), never remembered.
+function shareWords(s, names, show) {
   var n = (s && s.note) || {}, d = s && s.at, zone = String(n.zone || ""), cut = zone.indexOf(" - "), w = n.with || [];
+  var on = function (k) { return !show || show[k] !== false; };
   var title = plainOf(n.detail || "") || (n.reason ? word(n.reason) : "A memory");
+  var lvl = on("level") && n.level ? String(n.level) : "";
   return {
     kind: (n.reason ? word(n.reason) : "Memory").toUpperCase(),
-    code: (SHARE_CODE[n.reason] || "MEM") + (n.level ? " " + n.level : ""),
+    code: (SHARE_CODE[n.reason] || "MEM") + (lvl ? " " + lvl : ""),
     title: title.charAt(0).toUpperCase() + title.slice(1),
     zone: cut > 0 ? zone.slice(0, cut) : zone, sub: cut > 0 ? zone.slice(cut + 3) : "",
-    who: String(n.char || "").replace(/-.*$/, ""), level: n.level ? String(n.level) : "",
-    date: d ? d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear() : "",
-    time: d ? pad2(d.getHours()) + ":" + pad2(d.getMinutes()) : "",
-    crew: !w.length ? "" : names ? "with " + w.join(", ") : "with " + w.length + (w.length === 1 ? " friend" : " friends")
+    who: String(n.char || "").replace(/-.*$/, ""), level: lvl,
+    guild: on("guild") && typeof n.guild === "string" ? n.guild : "",
+    date: on("date") && d ? d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear() : "",
+    time: on("date") && d ? pad2(d.getHours()) + ":" + pad2(d.getMinutes()) : "",
+    crew: !on("group") || !w.length ? "" : names ? "with " + w.join(", ") : "with " + w.length + (w.length === 1 ? " friend" : " friends"),
+    // you and the group, each with a class and role (shareTeam); others' names only when ticked
+    team: !on("group") || !w.length ? [] : [{ name: String(n.char || "").replace(/-.*$/, ""), cls: n.class || false, role: n.role || false, you: true }]
+      .concat(w.map(function (x, i) { var c = n.withClass || [], r = n.withRole || [];
+        return { name: names ? x : "", cls: c[i] || false, role: r[i] || false }; }))
   };
 }
+// you, as the card names you: "Chainheal <Heathens>"
+function shareYou(t) { return t.who + (t.guild ? " <" + t.guild + ">" : ""); }
 // a word at a size, shrunk until it fits `max` wide - but never below what reads (60%, 12 px): past that it is cut, "..."
 function shareText(ctx, t, x, y, weight, family, size, col, align, max) {
   var s = size, floor = Math.min(size, Math.max(size * 0.6, 12));
   t = String(t);
   ctx.font = weight + " " + Math.round(s) + "px " + family;
   while (max && s > floor && ctx.measureText(t).width > max) { s -= 1; ctx.font = weight + " " + Math.round(s) + "px " + family; }
-  if (max && ctx.measureText(t).width > max) {
-    while (t.length > 1 && ctx.measureText(t + "…").width > max) t = t.slice(0, -1);
-    t = t.replace(/[\s,·-]+$/, "") + "…";
-  }
+  if (max && ctx.measureText(t).width > max) t = shareCut(ctx, t, max, true);
   ctx.fillStyle = col; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic";
   ctx.fillText(t, x, y);
+}
+function shareCut(ctx, t, max, dots) {
+  while (t.length > 1 && ctx.measureText(t + (dots ? "…" : "")).width > max) t = t.slice(0, -1);
+  return dots ? t.replace(/[\s,·-]+$/, "") + "…" : t;
+}
+/* WORDS THAT WRAP (12 Dec 2026, Arn: "does not wrap text neat, too cutt off"). A long title or group no longer shrinks to
+   one line and loses its end: it wraps at the spaces onto up to `lines` lines, at the biggest size (down to 60% / 12 px)
+   that fits `max` wide and `room` tall. Only what still does not fit at the floor ends in "...". Each line sits
+   SHARE_LEAD of its size below the last; sharePut draws the block from its top and answers where it ended. */
+var SHARE_LEAD = 1.18;
+function shareWrap(ctx, t, max) {
+  var words = String(t).split(/\s+/).filter(Boolean), out = [], cur = "";
+  for (var i = 0; i < words.length; i++) {
+    var next = cur ? cur + " " + words[i] : words[i];
+    if (!cur || ctx.measureText(next).width <= max) cur = next;
+    else { out.push(cur); cur = words[i]; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function shareFit(ctx, t, weight, family, size, max, lines, room) {
+  var floor = Math.min(size, Math.max(size * 0.6, 12)), s = Math.max(1, Math.floor(size)), got, i;
+  var wide = function (l) { return ctx.measureText(l).width > max; };
+  for (;;) {
+    ctx.font = weight + " " + s + "px " + family;
+    got = shareWrap(ctx, t, max);
+    var tall = room ? got.length * s * SHARE_LEAD > room + 0.5 : false;
+    if ((got.length <= lines && !got.some(wide) && !tall) || s - 1 < floor) break;
+    s -= 1;
+  }
+  var keep = Math.max(1, Math.min(lines, room ? Math.floor((room + 0.5) / (s * SHARE_LEAD)) : lines));
+  if (got.length > keep) {
+    var last = got.slice(keep - 1).join(" ");
+    got = got.slice(0, keep - 1).concat([shareCut(ctx, last, max, true)]);
+  }
+  for (i = 0; i < got.length; i++) if (wide(got[i])) got[i] = shareCut(ctx, got[i], max, true);
+  return { lines: got, size: s, h: got.length * s * SHARE_LEAD, font: weight + " " + s + "px " + family };
+}
+function sharePut(ctx, f, x, top, col, align) {
+  ctx.font = f.font; ctx.fillStyle = col; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic";
+  for (var i = 0; i < f.lines.length; i++) ctx.fillText(f.lines[i], x, top + f.size * (0.85 + i * SHARE_LEAD));
+  return top + f.h;
 }
 // where the picture sits: full width less an inset - but never so tall that the card gets less than `need` of the
 // height (a 16:9 monitor's picture at a 16:9 size would leave none: it shrinks, centred) - and a share of the free
@@ -928,6 +1011,86 @@ function shareRound(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
+/* WHO WAS THERE, BY ROLE (12 Dec 2026, Arn picked B of three sketches: "i like b because it shows full names"). Rows TANK,
+   HEAL, DPS from the roles the note kept (withRole / role - from 12 Dec, never guessed from the class), the rest in GROUP;
+   a note with no roles (every older one) is one row in class order, no labels. Each person: a class tag (the class's
+   colour, WAR / PRI ...) and the name - in the class's colour, or in `ink` on paper (white and yellow do not read on
+   cream). Names hidden: the tags alone (your own name always). Biggest size that fits `room`, down to 60% / 12 px; past
+   that the fewest people dropped for a "+N more". Blizzard's class icons are not ours to put in a page: tags instead. */
+var SHARE_CLASS = { WARRIOR: ["#C69B6D", "WAR"], PALADIN: ["#F48CBA", "PAL"], HUNTER: ["#AAD372", "HUN"], ROGUE: ["#FFF468", "ROG"],
+  PRIEST: ["#FFFFFF", "PRI"], SHAMAN: ["#0070DD", "SHA"], MAGE: ["#3FC7EB", "MAG"], WARLOCK: ["#8788EE", "LCK"], DRUID: ["#FF7C0A", "DRU"] };
+var SHARE_ORDER = ["WARRIOR", "PALADIN", "DRUID", "PRIEST", "SHAMAN", "ROGUE", "HUNTER", "MAGE", "WARLOCK"];
+var SHARE_ROLES = [["TANK", "TANK"], ["HEALER", "HEAL"], ["DAMAGER", "DPS"], [false, "GROUP"]];
+function shareRank(p) { var i = SHARE_ORDER.indexOf(p.cls); return (p.you ? -100 : 0) + (i < 0 ? 50 : i); }
+// people -> [{ label, people }]: by role when the note kept any, else one unlabelled row in class order (you first)
+function shareTeamRows(team) {
+  var sorted = team.slice().sort(function (a, b) { return shareRank(a) - shareRank(b); });
+  if (!team.some(function (p) { return p.role; })) return sorted.length ? [{ label: "", people: sorted }] : [];
+  return SHARE_ROLES.map(function (r) {
+    return { label: r[1], people: sorted.filter(function (p) { return (p.role || false) === r[0]; }) };
+  }).filter(function (r) { return r.people.length; });
+}
+// where every word goes at size `s`, from (0, 0), placing at most `limit` people; the rest become "+N more"
+function shareTeamLay(ctx, rows, s, maxW, family, limit) {
+  var ts = Math.max(1, Math.round(s * 0.72)), pad = s * 0.2, gap = s * 0.5, lineH = s * 1.32, rowGap = s * 0.3;
+  var labelled = rows.some(function (r) { return r.label; }), lw = 0, ops = [], lineTop = 0, placed = 0, total = 0;
+  rows.forEach(function (r) { total += r.people.length; });
+  if (limit === undefined) limit = total;
+  ctx.font = "700 " + ts + "px " + family;
+  if (labelled) rows.forEach(function (r) { lw = Math.max(lw, ctx.measureText(r.label + " " + r.people.length).width + s * 0.6); });
+  var x = lw;
+  var put = function (wd) { if (x > lw && x + wd > maxW) { x = lw; lineTop += lineH; } var at = x; x += wd + gap; return at; };
+  for (var i = 0; i < rows.length && placed < limit; i++) {
+    var r = rows[i];
+    if (i > 0) { lineTop += lineH + rowGap; x = lw; }
+    if (labelled) ops.push({ t: r.label + " " + r.people.length, x: 0, y: lineTop + s * 0.8, size: ts, w: "700", kind: "label" });
+    for (var j = 0; j < r.people.length && placed < limit; j++) {
+      var p = r.people[j], c = SHARE_CLASS[p.cls] || ["#9a94ad", "?"];
+      ctx.font = "800 " + ts + "px " + family;
+      var chip = ctx.measureText(c[1]).width + pad * 2;
+      ctx.font = (p.you ? "700 " : "600 ") + Math.round(s) + "px " + family;
+      var nw = p.name ? ctx.measureText(p.name).width : 0, at = put(chip + (p.name ? s * 0.3 + nw : 0));
+      ops.push({ kind: "chip", x: at, y: lineTop + s * 0.12, w: chip, h: s * 0.92, col: c[0] });
+      ops.push({ t: c[1], x: at + pad, y: lineTop + s * 0.78, size: ts, w: "800", kind: "tag" });
+      if (p.name) ops.push({ t: p.name, x: at + chip + s * 0.3, y: lineTop + s * 0.85, size: Math.round(s), w: p.you ? "700" : "600",
+                             kind: "name", col: c[0] });
+      placed++;
+    }
+  }
+  if (placed < total) {
+    var more = "+" + (total - placed) + " more";
+    ctx.font = "600 " + Math.round(s) + "px " + family;
+    ops.push({ t: more, x: put(ctx.measureText(more).width), y: lineTop + s * 0.85, size: Math.round(s), w: "600", kind: "more" });
+  }
+  return { ops: ops, h: ops.length ? lineTop + lineH : 0, placed: placed, total: total };
+}
+// how tall the whole team is at its smallest size (0: no team) - so the words above can give it room first
+function shareTeamNeed(ctx, team, size, maxW, family) {
+  var rows = shareTeamRows(team);
+  return rows.length ? shareTeamLay(ctx, rows, Math.floor(Math.min(size, Math.max(size * 0.6, 17))), maxW, family).h : 0;
+}
+// draws the team from (x, top) in at most maxW x room; answers where it ended
+function shareTeam(ctx, x, top, maxW, room, team, size, family, ink) {
+  var rows = shareTeamRows(team);
+  if (!rows.length) return top;
+  // (the class tags are 72% of a name: 17 px names keep them at 12 px)
+  var floor = Math.min(size, Math.max(size * 0.6, 17)), s = Math.floor(size), lay;
+  for (;;) {
+    lay = shareTeamLay(ctx, rows, s, maxW, family);
+    if (lay.h <= room + 0.5 || s - 1 < floor) break;
+    s -= 1;
+  }
+  for (var k = lay.total - 1; lay.h > room + 0.5 && k >= 0; k--) lay = shareTeamLay(ctx, rows, s, maxW, family, k);
+  if (lay.h > room + 0.5) return top;                 // not even "+N more" fits: the card goes without
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  lay.ops.forEach(function (o) {
+    if (o.kind === "chip") { ctx.fillStyle = o.col; ctx.fillRect(x + o.x, top + o.y, o.w, o.h); return; }
+    ctx.font = o.w + " " + o.size + "px " + family;
+    ctx.fillStyle = o.kind === "tag" ? "#111" : o.kind === "name" ? (ink || o.col) : (ink ? "rgba(0,0,0,.55)" : "rgba(255,255,255,.65)");
+    ctx.fillText(o.t, x + o.x, top + o.y);
+  });
+  return top + lay.h;
+}
 // each look draws the whole card and answers where the picture went (the tests keep the words off it)
 var SHARE_DRAW = {
   pass: function (ctx, W, H, img, t) {
@@ -937,37 +1100,63 @@ var SHARE_DRAW = {
     var p = sharePlace(W, H, img, port ? 4 * u : 9 * u, port ? 0.36 : 0.12, port ? 0.45 * H : 0.27 * H);
     var band = p.y - gap;
     ctx.fillStyle = C.teal; ctx.fillRect(0, 0, W, port ? band : p.y - 0.6 * u);
-    if (port) {
-      shareText(ctx, "BiS> MEMORIES  ·  BOARDING PASS", 6 * u, band * 0.26, "600", SHARE_WIDE, Math.min(3 * u, band * 0.1), C.paper, "left", W - 12 * u);
-      shareText(ctx, t.title, 6 * u, band * 0.66, "700", SHARE_WIDE, Math.min(9 * u, band * 0.3), "#fff", "left", W - 12 * u);
-      shareText(ctx, t.kind + (t.zone ? "  ·  " + t.zone : ""), 6 * u, band * 0.88, "600", SHARE_SANS, Math.min(3.4 * u, band * 0.11), C.tangerine, "left", W - 12 * u);
+    if (port) {                                       // the teal band: brand, the title (wrapping), what and where
+      var mw = W - 12 * u, bp = Math.min(3 * u, band * 0.08), bg = Math.min(1.6 * u, band * 0.04);
+      var bf = shareFit(ctx, "BiS> MEMORIES  ·  BOARDING PASS", "600", SHARE_WIDE, Math.min(3 * u, band * 0.1), mw, 1);
+      var kf = shareFit(ctx, t.kind + (t.zone ? "  ·  " + t.zone : ""), "600", SHARE_SANS, Math.min(3.4 * u, band * 0.11), mw, 1);
+      var tf = shareFit(ctx, t.title, "700", SHARE_WIDE, Math.min(9 * u, band * 0.3), mw, 3, band - bp * 2 - bf.h - kf.h - bg * 2);
+      var top = Math.max(bp, (band - (bf.h + tf.h + kf.h + bg * 2)) / 2);
+      top = sharePut(ctx, bf, 6 * u, top, C.paper) + bg;
+      top = sharePut(ctx, tf, 6 * u, top, "#fff") + bg;
+      sharePut(ctx, kf, 6 * u, top, C.tangerine);
     }
     ctx.fillStyle = C.paper; ctx.fillRect(p.x - 6, p.y - 6, p.w + 12, p.h + 12);
     ctx.drawImage(img, p.x, p.y, p.w, p.h);
     // the ticket, centred in what is left below
-    var rest = H - (p.y + p.h + 6), th = Math.min(rest - gap * 2, port ? 64 * u : rest), ty = p.y + p.h + 6 + (rest - th) / 2;
+    var rest = H - (p.y + p.h + 6), th = Math.min(rest - gap * 2, port ? (t.crew && t.team.length > 6 ? 92 : 64) * u : rest), ty = p.y + p.h + 6 + (rest - th) / 2;
     var tx = p.x, tw = p.w, stub = tw * (port ? 0.28 : 0.2), pad = Math.min(port ? 4 * u : 1.6 * u, th * 0.12);
     ctx.fillStyle = C.paper; shareRound(ctx, tx, ty, tw - stub - 4, th, 12); ctx.fill();
     ctx.fillStyle = C.stub; shareRound(ctx, tx + tw - stub, ty, stub, th, 12); ctx.fill();
     ctx.fillStyle = C.walnut;
     for (y = ty + 10; y < ty + th - 6; y += 18) { ctx.beginPath(); ctx.arc(tx + tw - stub - 2, y, 3.5, 0, 7); ctx.fill(); }
     var fx = tx + (port ? 3 * u : 1.6 * u), area = tw - stub - (port ? 6 * u : 3.2 * u);
-    if (!port) {                                      // widescreen: the title on the ticket's left
-      var tw0 = (tw - stub) * 0.36;
-      shareText(ctx, "BOARDING PASS · " + t.kind, fx, ty + th * 0.2, "700", SHARE_SANS, Math.min(0.9 * u, th * 0.07), C.tangerine, "left", tw0 - 2 * u);
-      shareText(ctx, t.title, fx, ty + th * 0.52, "800", SHARE_WIDE, Math.min(3.2 * u, th * 0.24), C.ink, "left", tw0 - 2 * u);
-      shareText(ctx, [t.zone, t.sub].filter(Boolean).join(" - "), fx, ty + th * 0.74, "600", SHARE_SANS, Math.min(1.2 * u, th * 0.09), C.muted, "left", tw0 - 2 * u);
+    if (!port) {                                      // widescreen: the title block on the ticket's left, centred
+      var tw0 = (tw - stub) * 0.36, cw0 = tw0 - 2 * u, sg = 0.5 * u;
+      var k2 = shareFit(ctx, "BOARDING PASS · " + t.kind, "700", SHARE_SANS, Math.min(0.9 * u, th * 0.07), cw0, 1);
+      var z2 = shareFit(ctx, [t.zone, t.sub].filter(Boolean).join(" - "), "600", SHARE_SANS, Math.min(1.2 * u, th * 0.09), cw0, 2, th * 0.22);
+      var t2 = shareFit(ctx, t.title, "800", SHARE_WIDE, Math.min(3.2 * u, th * 0.24), cw0, 3, th - pad * 2 - k2.h - z2.h - sg * 2);
+      var y2 = ty + Math.max(pad, (th - (k2.h + t2.h + z2.h + sg * 2)) / 2);
+      y2 = sharePut(ctx, k2, fx, y2, C.tangerine) + sg;
+      y2 = sharePut(ctx, t2, fx, y2, C.ink) + sg;
+      sharePut(ctx, z2, fx, y2, C.muted);
       ctx.fillStyle = C.rule; ctx.fillRect(fx + tw0 - u, ty + pad, 2, th - pad * 2);
       fx += tw0; area = (tw - stub) * 0.64 - 3 * u;
     }
-    var F = [["PASSENGER", t.who], ["FROM", t.zone], ["GATE", t.sub], ["DATE", t.date], ["FLIGHT", t.code],
-             [t.crew ? "CREW" : "TIME", t.crew ? t.crew.replace(/^with /, "") : t.time]];
-    var cols = port ? 2 : 3, rows = Math.ceil(F.length / cols), cw = area / cols, rowH = (th - pad * 2) / rows;
-    var lab = Math.min(port ? 2.3 * u : 0.8 * u, rowH * 0.2), val = Math.min(port ? 4.4 * u : 1.45 * u, rowH * 0.36);
+    // the fields (each wraps to two lines if it must); the group gets a whole row of its own at the bottom
+    var F = [["PASSENGER", t.who], ["GUILD", t.guild], ["FROM", t.zone], ["GATE", t.sub], ["DATE", t.date],
+             ["FLIGHT", t.code], ["TIME", t.time]].filter(function (f) { return f[1]; });
+    var crew = t.crew ? t.crew.replace(/^with /, "") : "";
+    var side = 0;                                     // a wide ticket has no height to spare: the group is a column (for TIME)
+    if (!port && crew) { F = F.filter(function (f) { return f[0] !== "TIME"; }); side = area * 0.52; area -= side; crew = ""; }
+    var cols = port || side ? 2 : (F.length > 6 ? 4 : 3), rows = Math.ceil(F.length / cols), crewRows = !crew ? 0 : t.team.length > 6 ? 3.4 : 1.6;   // a raid gets twice the room
+    var cw = area / cols, rowH = (th - pad * 2) / (rows + crewRows);
+    var rh0 = side ? rowH * 1.4 : rowH;                // (three short rows beside the crew: words as big as two rows')
+    var lab = Math.min(port ? 2.3 * u : 0.8 * u, rh0 * 0.2), val = Math.min(port ? 4.4 * u : 1.45 * u, rh0 * 0.36);
     for (i = 0; i < F.length; i++) {
       var cx = fx + (i % cols) * cw, cy = ty + pad + Math.floor(i / cols) * rowH + lab;
       shareText(ctx, F[i][0], cx, cy, "600", SHARE_SANS, lab, C.muted, "left", cw - 12);
-      shareText(ctx, F[i][1] || "-", cx, cy + val * 1.3, "700", SHARE_WIDE, val, C.ink, "left", cw - 12);
+      sharePut(ctx, shareFit(ctx, F[i][1], "700", SHARE_WIDE, val, cw - 12, 2, rowH - lab * 1.45), cx, cy + lab * 0.35, C.ink);
+    }
+    if (side) {
+      var sxc = fx + area + u, sy = ty + pad + lab;
+      ctx.fillStyle = C.rule; ctx.fillRect(sxc - u * 0.6, ty + pad, 2, th - pad * 2);
+      shareText(ctx, "CREW", sxc, sy, "600", SHARE_SANS, lab, C.muted, "left", side - 12);
+      shareTeam(ctx, sxc, sy + lab * 0.35, side - u - 12, th - pad * 2 - lab * 1.45, t.team, val * 0.8, SHARE_WIDE, C.ink);
+    }
+    if (crew) {
+      var ry = ty + pad + rows * rowH + lab, rh = rowH * crewRows;
+      shareText(ctx, "CREW", fx, ry, "600", SHARE_SANS, lab, C.muted, "left", area - 12);
+      shareTeam(ctx, fx, ry + lab * 0.35, area - 12, rh - lab * 1.45, t.team, 3.5 * u, SHARE_WIDE, C.ink);   // (its own size: shrinks to fit)
     }
     var sx = tx + tw - stub + stub * 0.12, sw = stub * 0.76;
     ctx.fillStyle = C.ink;
@@ -988,34 +1177,52 @@ var SHARE_DRAW = {
     ctx.fillStyle = "rgba(4,4,8,.55)"; ctx.fillRect(0, 0, W, H);
     var p = sharePlace(W, H, img, port ? 0 : 7 * u, port ? 0.4 : 0.14, port ? 0.42 * H : 0.2 * H);
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 40; ctx.drawImage(img, p.x, p.y, p.w, p.h); ctx.restore();
-    var line2 = [t.who, t.level ? "level " + t.level : "", t.date, t.crew].filter(Boolean).join(" · ");
+    // you on one line; the group a block of its own under it (19 names in a raid need the room)
+    var line2 = [shareYou(t), t.level ? "level " + t.level : "", t.date].filter(Boolean).join(" · "), crew = t.crew;
     var where = [t.zone, t.sub].filter(Boolean).join(" · ");
+    var markY = H - (port ? 3.4 * u : 1.2 * u), markS = port ? 3 * u : 0.9 * u;
     if (port) {
-      var hx = 6 * u, band = p.y, below = H - (p.y + p.h);
-      shareText(ctx, t.kind, hx, band * 0.42, "700", SHARE_SANS, Math.min(3.4 * u, band * 0.1), "rgba(255,255,255,.75)", "left", W - hx * 2);
-      shareText(ctx, t.title, hx, band * 0.8, "800", SHARE_SANS, Math.min(10 * u, band * 0.3), "#fff", "left", W - hx * 2);
-      var by = p.y + p.h + Math.min(10 * u, below * 0.3);
-      shareText(ctx, where, hx, by, "600", SHARE_SANS, Math.min(4.6 * u, below * 0.12), "#fff", "left", W - hx * 2);
-      shareText(ctx, line2, hx, by + Math.min(7 * u, below * 0.18), "400", SHARE_SANS, Math.min(3.6 * u, below * 0.1), "rgba(255,255,255,.8)", "left", W - hx * 2);
+      var hx = 6 * u, mw = W - hx * 2, band = p.y, below = H - (p.y + p.h), pd = Math.min(5 * u, band * 0.12), g = 1.4 * u;
+      var kf = shareFit(ctx, t.kind, "700", SHARE_SANS, Math.min(3.4 * u, band * 0.1), mw, 1);
+      var tf = shareFit(ctx, t.title, "800", SHARE_SANS, Math.min(10 * u, band * 0.3), mw, 3, band - pd * 2 - kf.h - g);
+      var top = Math.max(pd, band - pd - (kf.h + g + tf.h));      // sat just above the picture
+      sharePut(ctx, tf, hx, sharePut(ctx, kf, hx, top, "rgba(255,255,255,.75)") + g, "#fff");
+      var by = p.y + p.h + Math.min(6 * u, below * 0.1), room = markY - markS * 1.1 - by;
+      // the whole team comes first: the place and you shrink (to their own floor) so everyone fits at the team's smallest
+      var tsz = Math.min(3.2 * u, below * 0.09), need = crew ? shareTeamNeed(ctx, t.team, tsz, mw, SHARE_SANS) + g * 1.6 : 0;
+      var wl = Math.max(room * 0.15, Math.min(room * 0.4, (room - need) * 0.55));
+      var wf = shareFit(ctx, where, "600", SHARE_SANS, Math.min(4.6 * u, below * 0.12), mw, 2, wl);
+      var lf = shareFit(ctx, line2, "400", SHARE_SANS, Math.min(3.6 * u, below * 0.1), mw, 2,
+                        Math.max(room * 0.12, Math.min((room - wf.h - g) * 0.4, room - need - wf.h)));
+      var cy = sharePut(ctx, lf, hx, sharePut(ctx, wf, hx, by, "#fff") + g, "rgba(255,255,255,.8)") + g * 0.6;
+      if (crew) shareTeam(ctx, hx, cy, mw, room - (cy - by), t.team, tsz, SHARE_SANS);
     } else {
-      var lx = p.x, wy = p.y + p.h + 4.4 * u;          // title left, where and who right, both inside the picture's width
-      shareText(ctx, t.kind, lx, wy - 1.4 * u, "700", SHARE_SANS, 1 * u, "rgba(255,255,255,.75)", "left", p.w * 0.5);
-      shareText(ctx, t.title, lx, wy + 2.6 * u, "800", SHARE_SANS, 3.4 * u, "#fff", "left", p.w * 0.52);
-      shareText(ctx, where, lx + p.w, wy + 0.4 * u, "600", SHARE_SANS, 1.5 * u, "#fff", "right", p.w * 0.44);
-      shareText(ctx, line2, lx + p.w, wy + 2.6 * u, "400", SHARE_SANS, 1.2 * u, "rgba(255,255,255,.8)", "right", p.w * 0.44);
+      var lx = p.x, top2 = p.y + p.h + 1.2 * u, room2 = H - top2 - 0.8 * u, roomR = markY - markS * 1.1 - top2, g2 = 0.4 * u;
+      var k3 = shareFit(ctx, t.kind, "700", SHARE_SANS, 1 * u, p.w * 0.5, 1);   // title left, where and who right
+      var t3 = shareFit(ctx, t.title, "800", SHARE_SANS, 3.4 * u, p.w * 0.52, 2, room2 - k3.h - g2);
+      sharePut(ctx, t3, lx, sharePut(ctx, k3, lx, top2, "rgba(255,255,255,.75)") + g2, "#fff");
+      var rx = lx + p.w * 0.56, rw = p.w * 0.44;      // the right column reads from its left edge (the team's rows do)
+      var w3 = shareFit(ctx, where, "600", SHARE_SANS, 1.5 * u, rw, 2, roomR * 0.35);
+      var l3 = shareFit(ctx, line2, "400", SHARE_SANS, 1.2 * u, rw, 2, (roomR - w3.h - g2) * 0.4);
+      var c3 = sharePut(ctx, l3, rx, sharePut(ctx, w3, rx, top2, "#fff") + g2, "rgba(255,255,255,.8)");
+      if (crew) shareTeam(ctx, rx, c3 + g2, rw, roomR - (c3 - top2) - g2, t.team, 1.1 * u, SHARE_SANS);
     }
-    shareText(ctx, "BiS> Memories", W - (port ? 6 * u : 1.6 * u), H - (port ? 3.4 * u : 1.2 * u), "700", SHARE_SANS, port ? 3 * u : 0.9 * u, "rgba(255,255,255,.7)", "right");
+    shareText(ctx, "BiS> Memories", W - (port ? 6 * u : 1.6 * u), markY, "700", SHARE_SANS, markS, "rgba(255,255,255,.7)", "right");
     return p;
   }
 };
 
 var SHARE_KEY = "bism-share-pick-1";
-var sharePick = { look: "pass", size: "feed" };
+var sharePick = { look: "pass", size: "feed", show: { guild: true, level: true, date: true, group: true } };
+// SHOW (12 Dec 2026, Arn: "should have more options"): each line of the card on or off, kept with the look and size
+var SHARE_SHOW = [{ key: "guild", label: "GUILD" }, { key: "level", label: "LEVEL" }, { key: "date", label: "DATE" },
+  { key: "group", label: "GROUP" }];
 var shareShot = null, shareImg = null, shareNames = false;
 try {
   var keptPick = JSON.parse(localStorage.getItem(SHARE_KEY) || "null");
   if (keptPick && SHARE_DRAW[keptPick.look]) sharePick.look = keptPick.look;
   if (keptPick && SHARE_SIZES.some(function (z) { return z.key === keptPick.size; })) sharePick.size = keptPick.size;
+  if (keptPick && keptPick.show) SHARE_SHOW.forEach(function (o) { if (keptPick.show[o.key] === false) sharePick.show[o.key] = false; });
 } catch (err) {}
 function shareSize() { return SHARE_SIZES.filter(function (z) { return z.key === sharePick.size; })[0] || SHARE_SIZES[0]; }
 function shareSay(html) { document.getElementById("sharesay").innerHTML = html || ""; }
@@ -1023,7 +1230,7 @@ function shareDraw() {
   if (!shareShot || !shareImg) return;
   var cv = document.getElementById("sharecv"), z = shareSize();
   cv.width = z.w; cv.height = z.h;
-  SHARE_DRAW[sharePick.look](cv.getContext("2d"), z.w, z.h, shareImg, shareWords(shareShot, shareNames));
+  SHARE_DRAW[sharePick.look](cv.getContext("2d"), z.w, z.h, shareImg, shareWords(shareShot, shareNames, sharePick.show));
 }
 function shareRows() {
   [["sharelooks", SHARE_LOOKS, "look"], ["sharesizes", SHARE_SIZES, "size"]].forEach(function (r) {
@@ -1044,6 +1251,24 @@ function shareRows() {
       box.appendChild(b);
     });
   });
+  var row = document.getElementById("shareshow");
+  row.innerHTML = "";
+  SHARE_SHOW.forEach(function (o) {
+    var b = document.createElement("button"), on = sharePick.show[o.key] !== false;
+    b.type = "button";
+    b.className = "sbtn alt" + (on ? " on" : "");
+    b.setAttribute("aria-pressed", String(on));
+    b.textContent = o.label;
+    b.onclick = function () {
+      sharePick.show[o.key] = !on;
+      try { localStorage.setItem(SHARE_KEY, JSON.stringify(sharePick)); } catch (err) {}
+      shareRows(); shareDraw(); shareSay("");
+    };
+    row.appendChild(b);
+  });
+  // the names box only means something while the group is on the card
+  var w = shareShot && shareShot.note && shareShot.note.with;
+  document.getElementById("sharenameslab").style.display = w && w.length && sharePick.show.group !== false ? "" : "none";
 }
 function shareLoad(s, then) {
   var img = new Image();
@@ -1078,8 +1303,7 @@ function shareHandOver(then) {
     freshCanvas(cv);   // the old one stays "not yours" (freshCanvas); shareDraw finds the new one by its id
     shareLoad(s, function () { shareDraw(); then(document.getElementById("sharecv"), true); });
   };
-  shareSay("your browser shows this picture but will not hand it over &mdash; pick it once: <b>" + esc(s.name) +
-           "</b> in your Screenshots folder");
+  shareSay(pickSay(s.name, clipPath(s.name)));
   inp.click();
 }
 document.getElementById("sharebtn").onclick = function (e) { e.stopPropagation(); if (at >= 0) shareOpen(view[at]); };

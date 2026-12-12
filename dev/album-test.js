@@ -11,7 +11,7 @@ function grab(name) {
   const end = all.indexOf("\n}", at);
   return all.slice(at, end + 2);
 }
-const names = ["readNotes", "entryAround", "withOf", "cropOf", "accountOf", "mergeNotes", "copiesNewestFirst", "kindOf"];
+const names = ["readNotes", "entryAround", "withOf", "listOf", "cropOf", "accountOf", "mergeNotes", "copiesNewestFirst", "kindOf"];
 const ctx = { IMAGE: /\.(jpe?g|png|tga)$/i };
 vm.createContext(ctx);
 vm.runInContext(names.map(grab).join("\n"), ctx);
@@ -118,6 +118,41 @@ const hid = sctx.shareWords({ at, note: bossNote }, false), shown = sctx.shareWo
 ok(hid.crew === "with 4 friends" && hid.who === "Chainheal", "names hidden by default: a count, and your own name without the realm");
 ok(shown.crew.indexOf("Obeo Blooz") > 0, "ticked: the names");
 ok(!JSON.stringify(hid).includes("Obeo"), "hidden means nowhere on the card");
+// SHOW (12 Dec 2026): each line on or off; the guild only from a note that kept one
+const gNote = Object.assign({}, bossNote, { guild: "Example Guild" });
+const allOn = sctx.shareWords({ at, note: gNote }, false), none = sctx.shareWords({ at, note: gNote }, true, { guild: false, level: false, date: false, group: false });
+ok(allOn.guild === "Example Guild" && sctx.shareYou(allOn) === "Chainheal <Example Guild>", "the guild: Chainheal <Example Guild>");
+ok(sctx.shareWords({ at, note: bossNote }, false).guild === "" && sctx.shareYou(hid) === "Chainheal", "no guild kept: just the name");
+ok(none.guild === "" && none.level === "" && none.date === "" && none.time === "" && none.crew === "" && none.code === "BOS",
+   "SHOW all off: no guild, level, date or group - not even with names ticked", JSON.stringify(none));
+ok(!JSON.stringify(none).includes("Obeo") && none.title && none.zone, "and the title and place stay");
+
+// WHO DID WHAT (12 Dec 2026, Arn picked B: role rows). The note's lists, both ways the game writes them: the account file
+// (one per line) and a character's copy (one line, after copyText). Real classes from his Scholomance note.
+const acctBlock = '{\n["with"] = {\n"Marenar Vl",\n"Zoltraak Qual",\n"Sahreli Il",\n"Bigdave Bigdave",\n},\n["withClass"] = {\n"PALADIN",\n"MAGE",\n"WARRIOR",\n"WARLOCK",\n},\n' +
+  '["withRole"] = {\nfalse,\n"DAMAGER",\n"TANK",\nfalse,\n},\n["class"] = "SHAMAN",\n["char"] = "Chainheal-",\n["role"] = "HEALER",\n["guild"] = "Example Guild",\n["file"] = "WoWScrnShot_121126_134235",\n},';
+const fromAcct = ctx.readNotes(acctBlock)["WoWScrnShot_121126_134235"];
+ok(JSON.stringify(fromAcct.withClass) === '["PALADIN","MAGE","WARRIOR","WARLOCK"]' && JSON.stringify(fromAcct.withRole) === '[false,"DAMAGER","TANK",false]',
+   "the account file: classes and roles, place for place (false kept)", JSON.stringify(fromAcct));
+ok(fromAcct.class === "SHAMAN" && fromAcct.role === "HEALER" && fromAcct.guild === "Example Guild", "your class, role and guild");
+const oneLine = '{["with"]={"A","B"},["withClass"]={"DRUID",false},["file"]="WoWScrnShot_x",["class"]="MAGE"}';
+const fromCopy = ctx.readNotes(oneLine)["WoWScrnShot_x"];
+ok(JSON.stringify(fromCopy.withClass) === '["DRUID",false]' && fromCopy.withRole === null && fromCopy.class === "MAGE",
+   "a character's copy (one line): the same; no roles kept = null", JSON.stringify(fromCopy));
+ok(fromAcct.class === "SHAMAN" && ctx.readNotes('{["withClass"]={"MAGE"},["file"]="f"}')["f"].class === null,
+   "withClass is not mistaken for your own class");
+const team = sctx.shareWords({ at, note: fromAcct }, true).team, rows = sctx.shareTeamRows(team);
+ok(rows.map(r => r.label + ":" + r.people.map(p => p.name).join("/")).join(" ") ===
+   "TANK:Sahreli Il HEAL:Chainheal DPS:Zoltraak Qual GROUP:Marenar Vl/Bigdave Bigdave",
+   "rows by role: tank, heal (you), dps, and GROUP for no role - never a guess", JSON.stringify(rows.map(r => r.label)));
+const oldTeam = sctx.shareWords({ at, note: Object.assign({}, fromAcct, { withRole: null, role: null }) }, true).team;
+const oldRows = sctx.shareTeamRows(oldTeam);
+ok(oldRows.length === 1 && oldRows[0].label === "" && oldRows[0].people.map(p => p.cls).join(",") === "SHAMAN,WARRIOR,PALADIN,MAGE,WARLOCK",
+   "no roles kept (every older note): one row, you first, then class order", oldRows[0] && oldRows[0].people.map(p => p.cls).join(","));
+const hidTeam = sctx.shareWords({ at, note: fromAcct }, false).team;
+ok(hidTeam.filter(p => p.name).map(p => p.name).join() === "Chainheal" && hidTeam.length === 5,
+   "names hidden: only your own name; the others are their class tags");
+ok(sctx.shareWords({ at, note: fromAcct }, true, { group: false }).team.length === 0, "GROUP off: no team");
 const loot = sctx.shareWords({ at, note: { reason: "loot", detail: "|cffa335ee|Hitem:32577:::::70:::::|h[Living Earth Bindings]|h|r", zone: "Karazhan" } }, false);
 ok(loot.title === "Living Earth Bindings" && loot.sub === "", "an item link is its name; a zone with no sub-zone", loot.title);
 ok(sctx.shareWords({ name: "x.jpg" }, false).title === "A memory", "a picture with no note still makes a card");
@@ -125,7 +160,20 @@ const LONG = { at, note: Object.assign({}, bossNote, { detail: "first kill: Lord
   zone: "Hyjal Summit - The Throne of Archimonde, the World Tree's Last Stand", char: "Chainhealmasterultra-" }) };
 const SHOTS = [["21:9", 3440, 1440], ["16:9", 1920, 1080], ["32:9", 5120, 1440]];
 const NOTES = [["level up", { at, note: { reason: "levelup", detail: "level 2", zone: "Zephras Isle - Thendal Grove", level: "2", char: "Innervate-" } }],
-  ["boss + crew", { at, note: bossNote }], ["long words", LONG]];
+  ["boss + crew", { at, note: bossNote }], ["long words", LONG],
+  // Arn's card, 12 Dec 2026 ("does not wrap text neat, too cutt off"): a raid death, all 19 names shown, a guild
+  ["raid death, 19 names", { at, note: { reason: "death", detail: "died fighting Bandalar, Summit Guardian", zone: "The Rootspire",
+    level: "60", char: "Chainheal-", guild: "Example Guild", with: ["Haden Gorefury", "Rai Shanks", "Yuzu Hime", "Tzedek Heltain", "East Coast",
+    "Bloodbow Whk", "Tri Aric", "Grux Deadeye", "Ariarie Tempest", "Zoltraak Qual", "Manevan First", "Babe Dole", "Kiiz Cristo",
+    "Berry Great", "Old Magus", "Stupidpriest Floortank", "Hav Low", "Forge Hammer", "Frankadank Sithlord"] } }]];
+// the raid's real classes (his Hyjal note, 10 Dec) and roles as a note from 12 Dec would keep them: role rows in every layout
+Object.assign(NOTES[3][1].note, { class: "SHAMAN", role: "HEALER",
+  withClass: ["WARRIOR", "DRUID", "WARRIOR", "PALADIN", "WARLOCK", "HUNTER", "WARRIOR", "HUNTER", "ROGUE", "MAGE", "DRUID", "MAGE",
+              "WARLOCK", "MAGE", "MAGE", "PRIEST", "PRIEST", "PRIEST", "SHAMAN"],
+  withRole: ["TANK", "HEALER", "TANK", "HEALER", "DAMAGER", false, false, false, "DAMAGER", false, "HEALER", false, false, false, false,
+             "HEALER", "HEALER", "HEALER", false] });
+// WRAPPED, NOT CUT: on the tall sizes these words have the room to wrap whole - none may end in "..."
+const WHOLE = { "raid death, 19 names": ["Died fighting Bandalar, Summit Guardian", "Example Guild"], "long words": ["Lord Victor Nefarius"] };
 const hit = (a, b) => a.x1 < b.x2 - 1 && b.x1 < a.x2 - 1 && a.y1 < b.y2 - 1 && b.y1 < a.y2 - 1;
 let layouts = 0;
 for (const look of Object.keys(sctx.SHARE_DRAW)) for (const z of sctx.SHARE_SIZES) for (const [shape, iw, ih] of SHOTS) for (const [what, s] of NOTES) {
@@ -139,6 +187,21 @@ for (const look of Object.keys(sctx.SHARE_DRAW)) for (const z of sctx.SHARE_SIZE
     return { t: k.t, size: k.size, x1, x2: x1 + w, y1: k.y - k.size * 0.8, y2: k.y + k.size * 0.22 };
   });
   words += boxes.length;
+  if (z.h >= z.w && WHOLE[what]) {
+    const all = c.calls.map(k => k.t).join(" ").replace(/\s+/g, " ");
+    WHOLE[what].forEach(wd => ok(all.indexOf(wd) >= 0, name + ": '" + wd + "' wrapped whole, not cut", all.slice(0, 160)));
+    // feed and story hold the whole raid; a square holds what fits and says how many more ("+N more"), never cuts silently
+    if (look === "clean" && what === "raid death, 19 names")
+      ok(all.indexOf("Frankadank Sithlord") >= 0 || (z.key === "square" && /\+\d+ more/.test(all)),
+         name + ": all 19 names fit" + (z.key === "square" ? " (or +N more)" : ""), all.slice(-120));
+  }
+  // EVERY ONE COUNTED: the tags on the card + the "+N more" = the group + you, on every card that shows the team
+  if (what === "raid death, 19 names" || what === "boss + crew") {
+    const tags = c.calls.filter(k => /^(WAR|PAL|HUN|ROG|PRI|SHA|MAG|LCK|DRU|\?)$/.test(k.t)).length;
+    const more = c.calls.map(k => /^\+(\d+) more$/.exec(k.t)).filter(Boolean).reduce((a, m) => a + +m[1], 0);
+    const need = s.note.with.length + 1;
+    if (tags + more > 0) ok(tags + more === need, name + ": everyone counted (" + tags + " tags + " + more + " more = " + need + ")");
+  }
   const pic = { x1: p.x - 6, x2: p.x + p.w + 6, y1: p.y - 6, y2: p.y + p.h + 6 };
   boxes.forEach(b => {
     ok(b.x1 >= -1 && b.x2 <= z.w + 1 && b.y1 >= -1 && b.y2 <= z.h + 1, name + ": '" + b.t + "' on the card");
@@ -177,10 +240,13 @@ console.log("share picture: " + layouts + " layouts, " + words + " words placed"
     SHARE_DRAW: { pass: (c, w, h, img) => c.drawImage(img) }, sharePick: { look: "pass" },
     shareSize: () => ({ w: 10, h: 10 }), shareWords: () => ({}), shareFileName: () => "card.jpg",
     esc: t => t, shareSay: t => said.push(t), shareNames: false, shareImg: null,
-    navigator: { clipboard: { write: () => Promise.resolve() } }, ClipboardItem: function () {},
+    navigator: { clipboard: { write: () => Promise.resolve(), writeText: t => { clipped.push(t); return Promise.resolve(); } } },
+    ClipboardItem: function () {},
+    location: { protocol: "file:", pathname: "/C:/Program%20Files%20(x86)/World%20of%20Warcraft/_forever_/Interface/AddOns/BiSMemories/Album/BiSMemories-Album.html" },
   };
+  const clipped = [];
   vm.createContext(dctx);
-  vm.runInContext(["handedOver", "freshCanvas", "shareLoad", "shareDraw", "shareHandOver"].map(grab).join("\n") + "\n" +
+  vm.runInContext(["whereAmI", "shotPath", "clipPath", "pickSay", "handedOver", "freshCanvas", "shareLoad", "shareDraw", "shareHandOver"].map(grab).join("\n") + "\n" +
     between('document.getElementById("sharesave").onclick', 'document.getElementById("x").onclick'), dctx);
   // the page opened the picture by itself: it shows, but marks the canvas
   dctx.shareShot = { name: "WoWScrnShot_120626_102629.jpg", url: "../../../Screenshots/WoWScrnShot_120626_102629.jpg" };
@@ -189,6 +255,12 @@ console.log("share picture: " + layouts + " layouts, " + words + " words placed"
   els.sharesave.onclick();
   ok(downloads.length === 1 && downloads[0] === "card.jpg", "SAVE IMAGE after the pick: the picture IS saved", JSON.stringify(downloads));
   ok(said.some(t => /saved/.test(t)), "and it says so", said.join(" | "));
+  ok(clipped[0] === "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Screenshots\\WoWScrnShot_120626_102629.jpg",
+     "the pick: the picture's whole path on the clipboard first", clipped[0]);
+  ok(said.some(t => /<b>File name<\/b> at the bottom.*Ctrl\+V.*not the bar at the top.*<b>Enter/.test(t)), "and the words say where: File name at the bottom, not the bar at the top (Arn pasted it up there)", said.join(" | "));
+  ok(/in your Screenshots folder/.test(dctx.pickSay("x.jpg", false)), "no clipboard: the old words");
+  dctx.location = { protocol: "https:", pathname: "/x.html" };
+  ok(dctx.shotPath("x.jpg") === "x.jpg", "a page that cannot tell where it is: the name alone");
   ok(!els.sharecv.marked, "the canvas on the page now is a fresh one");
   els.sharesave.onclick();
   ok(downloads.length === 2, "a second SAVE needs no second pick");
