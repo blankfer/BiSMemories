@@ -158,6 +158,22 @@
             font-size: 28px; line-height: 1; padding: 5px 13px 8px; border-radius: 6px;
             background: linear-gradient(#26212e, #16131b); border: 1px solid #3b3445; box-shadow: 0 2px 0 #000; }
   #box .x:hover { color: var(--ink); box-shadow: inset 3px 0 0 var(--gold), 0 2px 0 #000; }
+  #box #sharebtn { margin-top: 12px; position: relative; z-index: 2; }
+  /* THE SHARE PICTURE (11 Dec 2026): a panel over the lightbox - the picture at a feed size, the look and size beside it */
+  #sharebox { position: fixed; inset: 0; display: none; z-index: 60; background: rgba(3,2,7,.97);
+              align-items: center; justify-content: center; padding: 20px; overflow: auto; }
+  #sharebox.on { display: flex; }
+  .sharepanel { display: flex; gap: 24px; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 96vw; }
+  #sharecv { display: block; max-height: 86vh; max-width: min(62vw, 92vw); width: auto; height: auto; border-radius: 6px;
+             box-shadow: 0 0 0 5px var(--bezel), 0 0 0 6px rgba(201,164,92,.45), 0 0 60px rgba(255,79,184,.15); }
+  .shareside { display: flex; flex-direction: column; gap: 10px; width: 300px; max-width: 90vw; }
+  .sharelab { font: 600 11px var(--disp); letter-spacing: .14em; color: var(--cyan); margin-top: 6px; }
+  .sharerow { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sharerow .sbtn { padding: 9px 12px; }
+  .sharerow .sbtn.alt.on { color: #fff; box-shadow: inset 0 0 0 2px var(--magenta), 0 2px 0 #000; }
+  .sharenames { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .sharesay { color: var(--muted); font: 12px var(--mono); min-height: 2.6em; margin: 0; }
+  .sharesay b { color: var(--ink); }
 
   /* FINDING ONE PICTURE AMONG HUNDREDS. 330 shots and 58 notes with nothing but scrolling was the
      whole complaint; a search box and a row of counts is the answer. The counts double as the
@@ -357,6 +373,22 @@
   <span class="nav next" id="next"></span>
   <img id="big" alt="">
   <div class="bar" id="bar"></div>
+  <button class="sbtn" id="sharebtn" type="button" title="This picture at a size made for posting, with a card in the empty bands">SHARE</button>
+</div>
+
+<div id="sharebox" role="dialog" aria-label="Share this picture">
+  <div class="sharepanel">
+    <canvas id="sharecv" width="1080" height="1350"></canvas>
+    <div class="shareside">
+      <div class="sharelab">LOOK</div><div class="sharerow" id="sharelooks"></div>
+      <div class="sharelab">SIZE</div><div class="sharerow" id="sharesizes"></div>
+      <label class="sharenames" id="sharenameslab"><input type="checkbox" id="sharenames"> show the names of who was with you</label>
+      <div class="sharerow"><button class="sbtn" id="sharesave" type="button">SAVE IMAGE</button>
+        <button class="sbtn alt" id="sharecopy" type="button">COPY</button></div>
+      <p class="sharesay" id="sharesay"></p>
+      <div class="sharerow"><button class="sbtn alt" id="shareclose" type="button">BACK</button></div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -813,16 +845,261 @@ function open(i) {
       (s.note.with && s.note.with.length ? " &middot; with " + esc(s.note.with.join(", ")) : "") +
       " &middot; " + esc(s.name)
     : "<b>" + esc(s.name) + "</b>";
+  // a share note is already a card (the ticket cut out): it has its own SAVE IMAGE
+  document.getElementById("sharebtn").style.display = s.note && s.note.reason === "share" ? "none" : "";
   document.getElementById("box").classList.add("on");
 }
 function close() { document.getElementById("box").classList.remove("on"); at = -1; }
 function step(by) { if (at >= 0) open(Math.min(view.length - 1, Math.max(0, at + by))); }
+
+/* THE SHARE PICTURE (11 Dec 2026). Arn: "we created a share thing in game lets see if we can create one on the html to
+   share with in game screenshot we make it nice and i think most social media platforms have a sweet spot share
+   dimensions we keep the full screenshot but fill in the black squares on a ultra wide with some cool card information".
+   From three sketches he picked two looks, as a choice: BOARDING PASS (the in-game share card's teal, walnut and cream
+   ticket) and CLEAN (the bands are the screenshot itself, blurred and darkened, with white type). The screenshot is
+   NEVER cut: full width, its bands are the card. The sizes are the feeds' own. Other players' names are hidden until
+   ticked, as on the in-game card (shareHidden). System fonts only - the page works offline. Saved and copied the way the
+   ticket is (handedOver / a picture picked once by hand), and the look and size are remembered in this browser. */
+var SHARE_SIZES = [
+  { key: "feed", label: "4:5 FEED", w: 1080, h: 1350, tip: "Instagram and Facebook feeds" },
+  { key: "square", label: "1:1", w: 1080, h: 1080, tip: "square - anywhere" },
+  { key: "wide", label: "16:9 WIDE", w: 1920, h: 1080, tip: "X, Discord, YouTube" },
+  { key: "story", label: "9:16 STORY", w: 1080, h: 1920, tip: "Stories, TikTok" }
+];
+var SHARE_LOOKS = [{ key: "pass", label: "BOARDING PASS" }, { key: "clean", label: "CLEAN" }];
+var SHARE_CODE = { boss: "BOS", levelup: "LVL", zone: "PLC", loot: "LOT", death: "DTH", achievement: "ACH", exalted: "REP",
+  first: "FST", gamba: "GMB", group: "GRP", duel: "DUL", candid: "CND", manual: "MAN", classquest: "CLS", attune: "KEY" };
+var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+var SHARE_SANS = '"Segoe UI", system-ui, sans-serif', SHARE_WIDE = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
+var SHARE_INK = { teal: "#1f4f57", walnut: "#4a2e1c", paper: "#ece2c9", stub: "#e7dcc1", rule: "#cbbd9b", ink: "#1d2a2e",
+  muted: "#7a6f58", tangerine: "#ff8a3d" };
+
+// the words a note gives the card. Pure: the tests ask it questions.
+function plainOf(t) {
+  return String(pretty(t)).replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+function shareWords(s, names) {
+  var n = (s && s.note) || {}, d = s && s.at, zone = String(n.zone || ""), cut = zone.indexOf(" - "), w = n.with || [];
+  var title = plainOf(n.detail || "") || (n.reason ? word(n.reason) : "A memory");
+  return {
+    kind: (n.reason ? word(n.reason) : "Memory").toUpperCase(),
+    code: (SHARE_CODE[n.reason] || "MEM") + (n.level ? " " + n.level : ""),
+    title: title.charAt(0).toUpperCase() + title.slice(1),
+    zone: cut > 0 ? zone.slice(0, cut) : zone, sub: cut > 0 ? zone.slice(cut + 3) : "",
+    who: String(n.char || "").replace(/-.*$/, ""), level: n.level ? String(n.level) : "",
+    date: d ? d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear() : "",
+    time: d ? pad2(d.getHours()) + ":" + pad2(d.getMinutes()) : "",
+    crew: !w.length ? "" : names ? "with " + w.join(", ") : "with " + w.length + (w.length === 1 ? " friend" : " friends")
+  };
+}
+// a word at a size, shrunk until it fits `max` wide - but never below what reads (60%, 12 px): past that it is cut, "..."
+function shareText(ctx, t, x, y, weight, family, size, col, align, max) {
+  var s = size, floor = Math.min(size, Math.max(size * 0.6, 12));
+  t = String(t);
+  ctx.font = weight + " " + Math.round(s) + "px " + family;
+  while (max && s > floor && ctx.measureText(t).width > max) { s -= 1; ctx.font = weight + " " + Math.round(s) + "px " + family; }
+  if (max && ctx.measureText(t).width > max) {
+    while (t.length > 1 && ctx.measureText(t + "…").width > max) t = t.slice(0, -1);
+    t = t.replace(/[\s,·-]+$/, "") + "…";
+  }
+  ctx.fillStyle = col; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(t, x, y);
+}
+// where the picture sits: full width less an inset - but never so tall that the card gets less than `need` of the
+// height (a 16:9 monitor's picture at a 16:9 size would leave none: it shrinks, centred) - and a share of the free
+// height above it
+function sharePlace(W, H, img, inset, topShare, need) {
+  var ratio = img.naturalWidth / img.naturalHeight, iw = Math.min(W - inset * 2, (H - need) * ratio), ih = iw / ratio;
+  var free = Math.max(0, H - ih);
+  return { x: Math.round((W - iw) / 2), y: Math.round(free * topShare), w: iw, h: ih };
+}
+function shareRound(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+// each look draws the whole card and answers where the picture went (the tests keep the words off it)
+var SHARE_DRAW = {
+  pass: function (ctx, W, H, img, t) {
+    var C = SHARE_INK, port = H >= W, u = W / 100, gap = port ? 2.4 * u : 1.4 * u, i, y;
+    ctx.fillStyle = C.walnut; ctx.fillRect(0, 0, W, H);
+    for (y = 0; y < H; y += 7) { ctx.fillStyle = y % 21 ? "rgba(0,0,0,.06)" : "rgba(255,220,180,.04)"; ctx.fillRect(0, y, W, 3); }
+    var p = sharePlace(W, H, img, port ? 4 * u : 9 * u, port ? 0.36 : 0.12, port ? 0.45 * H : 0.27 * H);
+    var band = p.y - gap;
+    ctx.fillStyle = C.teal; ctx.fillRect(0, 0, W, port ? band : p.y - 0.6 * u);
+    if (port) {
+      shareText(ctx, "BiS> MEMORIES  ·  BOARDING PASS", 6 * u, band * 0.26, "600", SHARE_WIDE, Math.min(3 * u, band * 0.1), C.paper, "left", W - 12 * u);
+      shareText(ctx, t.title, 6 * u, band * 0.66, "700", SHARE_WIDE, Math.min(9 * u, band * 0.3), "#fff", "left", W - 12 * u);
+      shareText(ctx, t.kind + (t.zone ? "  ·  " + t.zone : ""), 6 * u, band * 0.88, "600", SHARE_SANS, Math.min(3.4 * u, band * 0.11), C.tangerine, "left", W - 12 * u);
+    }
+    ctx.fillStyle = C.paper; ctx.fillRect(p.x - 6, p.y - 6, p.w + 12, p.h + 12);
+    ctx.drawImage(img, p.x, p.y, p.w, p.h);
+    // the ticket, centred in what is left below
+    var rest = H - (p.y + p.h + 6), th = Math.min(rest - gap * 2, port ? 64 * u : rest), ty = p.y + p.h + 6 + (rest - th) / 2;
+    var tx = p.x, tw = p.w, stub = tw * (port ? 0.28 : 0.2), pad = Math.min(port ? 4 * u : 1.6 * u, th * 0.12);
+    ctx.fillStyle = C.paper; shareRound(ctx, tx, ty, tw - stub - 4, th, 12); ctx.fill();
+    ctx.fillStyle = C.stub; shareRound(ctx, tx + tw - stub, ty, stub, th, 12); ctx.fill();
+    ctx.fillStyle = C.walnut;
+    for (y = ty + 10; y < ty + th - 6; y += 18) { ctx.beginPath(); ctx.arc(tx + tw - stub - 2, y, 3.5, 0, 7); ctx.fill(); }
+    var fx = tx + (port ? 3 * u : 1.6 * u), area = tw - stub - (port ? 6 * u : 3.2 * u);
+    if (!port) {                                      // widescreen: the title on the ticket's left
+      var tw0 = (tw - stub) * 0.36;
+      shareText(ctx, "BOARDING PASS · " + t.kind, fx, ty + th * 0.2, "700", SHARE_SANS, Math.min(0.9 * u, th * 0.07), C.tangerine, "left", tw0 - 2 * u);
+      shareText(ctx, t.title, fx, ty + th * 0.52, "800", SHARE_WIDE, Math.min(3.2 * u, th * 0.24), C.ink, "left", tw0 - 2 * u);
+      shareText(ctx, [t.zone, t.sub].filter(Boolean).join(" - "), fx, ty + th * 0.74, "600", SHARE_SANS, Math.min(1.2 * u, th * 0.09), C.muted, "left", tw0 - 2 * u);
+      ctx.fillStyle = C.rule; ctx.fillRect(fx + tw0 - u, ty + pad, 2, th - pad * 2);
+      fx += tw0; area = (tw - stub) * 0.64 - 3 * u;
+    }
+    var F = [["PASSENGER", t.who], ["FROM", t.zone], ["GATE", t.sub], ["DATE", t.date], ["FLIGHT", t.code],
+             [t.crew ? "CREW" : "TIME", t.crew ? t.crew.replace(/^with /, "") : t.time]];
+    var cols = port ? 2 : 3, rows = Math.ceil(F.length / cols), cw = area / cols, rowH = (th - pad * 2) / rows;
+    var lab = Math.min(port ? 2.3 * u : 0.8 * u, rowH * 0.2), val = Math.min(port ? 4.4 * u : 1.45 * u, rowH * 0.36);
+    for (i = 0; i < F.length; i++) {
+      var cx = fx + (i % cols) * cw, cy = ty + pad + Math.floor(i / cols) * rowH + lab;
+      shareText(ctx, F[i][0], cx, cy, "600", SHARE_SANS, lab, C.muted, "left", cw - 12);
+      shareText(ctx, F[i][1] || "-", cx, cy + val * 1.3, "700", SHARE_WIDE, val, C.ink, "left", cw - 12);
+    }
+    var sx = tx + tw - stub + stub * 0.12, sw = stub * 0.76;
+    ctx.fillStyle = C.ink;
+    for (i = 0; i < 34; i++) ctx.fillRect(sx + i * sw / 34, ty + th * 0.14, ((i * 7 % 3) + 1) * (sw / 120), th * 0.34);
+    ctx.strokeStyle = C.tangerine; ctx.lineWidth = port ? 5 : 4; ctx.strokeRect(sx, ty + th * 0.6, sw, th * 0.26);
+    shareText(ctx, "BiS> MEMORIES", sx + sw / 2, ty + th * 0.77, "800", SHARE_WIDE, Math.min(port ? 3.1 * u : 1.3 * u, th * 0.1), C.tangerine, "center", sw - 12);
+    return p;
+  },
+  clean: function (ctx, W, H, img, t) {
+    var port = H >= W, u = W / 100;
+    // the bands are the picture itself, blurred (drawn tiny, then large - every browser can) and darkened
+    var tiny = document.createElement("canvas"), tw = 48, th = Math.max(1, Math.round(48 * H / W));
+    tiny.width = tw; tiny.height = th;
+    var tc = tiny.getContext("2d"), cs = Math.max(tw / img.naturalWidth, th / img.naturalHeight) * 1.15;
+    tc.drawImage(img, (tw - img.naturalWidth * cs) / 2, (th - img.naturalHeight * cs) / 2, img.naturalWidth * cs, img.naturalHeight * cs);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(tiny, 0, 0, W, H);
+    ctx.fillStyle = "rgba(4,4,8,.55)"; ctx.fillRect(0, 0, W, H);
+    var p = sharePlace(W, H, img, port ? 0 : 7 * u, port ? 0.4 : 0.14, port ? 0.42 * H : 0.2 * H);
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 40; ctx.drawImage(img, p.x, p.y, p.w, p.h); ctx.restore();
+    var line2 = [t.who, t.level ? "level " + t.level : "", t.date, t.crew].filter(Boolean).join(" · ");
+    var where = [t.zone, t.sub].filter(Boolean).join(" · ");
+    if (port) {
+      var hx = 6 * u, band = p.y, below = H - (p.y + p.h);
+      shareText(ctx, t.kind, hx, band * 0.42, "700", SHARE_SANS, Math.min(3.4 * u, band * 0.1), "rgba(255,255,255,.75)", "left", W - hx * 2);
+      shareText(ctx, t.title, hx, band * 0.8, "800", SHARE_SANS, Math.min(10 * u, band * 0.3), "#fff", "left", W - hx * 2);
+      var by = p.y + p.h + Math.min(10 * u, below * 0.3);
+      shareText(ctx, where, hx, by, "600", SHARE_SANS, Math.min(4.6 * u, below * 0.12), "#fff", "left", W - hx * 2);
+      shareText(ctx, line2, hx, by + Math.min(7 * u, below * 0.18), "400", SHARE_SANS, Math.min(3.6 * u, below * 0.1), "rgba(255,255,255,.8)", "left", W - hx * 2);
+    } else {
+      var lx = p.x, wy = p.y + p.h + 4.4 * u;          // title left, where and who right, both inside the picture's width
+      shareText(ctx, t.kind, lx, wy - 1.4 * u, "700", SHARE_SANS, 1 * u, "rgba(255,255,255,.75)", "left", p.w * 0.5);
+      shareText(ctx, t.title, lx, wy + 2.6 * u, "800", SHARE_SANS, 3.4 * u, "#fff", "left", p.w * 0.52);
+      shareText(ctx, where, lx + p.w, wy + 0.4 * u, "600", SHARE_SANS, 1.5 * u, "#fff", "right", p.w * 0.44);
+      shareText(ctx, line2, lx + p.w, wy + 2.6 * u, "400", SHARE_SANS, 1.2 * u, "rgba(255,255,255,.8)", "right", p.w * 0.44);
+    }
+    shareText(ctx, "BiS> Memories", W - (port ? 6 * u : 1.6 * u), H - (port ? 3.4 * u : 1.2 * u), "700", SHARE_SANS, port ? 3 * u : 0.9 * u, "rgba(255,255,255,.7)", "right");
+    return p;
+  }
+};
+
+var SHARE_KEY = "bism-share-pick-1";
+var sharePick = { look: "pass", size: "feed" };
+var shareShot = null, shareImg = null, shareNames = false;
+try {
+  var keptPick = JSON.parse(localStorage.getItem(SHARE_KEY) || "null");
+  if (keptPick && SHARE_DRAW[keptPick.look]) sharePick.look = keptPick.look;
+  if (keptPick && SHARE_SIZES.some(function (z) { return z.key === keptPick.size; })) sharePick.size = keptPick.size;
+} catch (err) {}
+function shareSize() { return SHARE_SIZES.filter(function (z) { return z.key === sharePick.size; })[0] || SHARE_SIZES[0]; }
+function shareSay(html) { document.getElementById("sharesay").innerHTML = html || ""; }
+function shareDraw() {
+  if (!shareShot || !shareImg) return;
+  var cv = document.getElementById("sharecv"), z = shareSize();
+  cv.width = z.w; cv.height = z.h;
+  SHARE_DRAW[sharePick.look](cv.getContext("2d"), z.w, z.h, shareImg, shareWords(shareShot, shareNames));
+}
+function shareRows() {
+  [["sharelooks", SHARE_LOOKS, "look"], ["sharesizes", SHARE_SIZES, "size"]].forEach(function (r) {
+    var box = document.getElementById(r[0]);
+    box.innerHTML = "";
+    r[1].forEach(function (o) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "sbtn alt" + (sharePick[r[2]] === o.key ? " on" : "");
+      b.setAttribute("aria-pressed", String(sharePick[r[2]] === o.key));
+      b.textContent = o.label;
+      if (o.tip) b.title = o.tip + " - " + o.w + " x " + o.h;
+      b.onclick = function () {
+        sharePick[r[2]] = o.key;
+        try { localStorage.setItem(SHARE_KEY, JSON.stringify(sharePick)); } catch (err) {}
+        shareRows(); shareDraw(); shareSay("");
+      };
+      box.appendChild(b);
+    });
+  });
+}
+function shareLoad(s, then) {
+  var img = new Image();
+  img.onload = function () { shareImg = img; if (then) then(); };
+  img.onerror = function () { shareSay('<span class="no">&#10007;</span> this picture would not open &mdash; is it still in your Screenshots folder?'); };
+  img.src = s.cutUrl || s.url;
+}
+function shareOpen(s) {
+  if (!s) return;
+  shareShot = s; shareImg = null; shareNames = false;
+  var w = (s.note && s.note.with) || [];
+  document.getElementById("sharenames").checked = false;
+  document.getElementById("sharenameslab").style.display = w.length ? "" : "none";
+  document.getElementById("sharecopy").style.display = CAN_COPY ? "" : "none";
+  shareSay("");
+  shareRows();
+  document.getElementById("sharebox").classList.add("on");
+  shareLoad(s, shareDraw);
+}
+function shareClose() { document.getElementById("sharebox").classList.remove("on"); shareShot = null; shareImg = null; }
+function shareFileName(s) { return cardName(s).replace(/\.png$/, "-" + shareSize().key + ".jpg"); }
+// the browser will show a picture this page opened by itself, but not hand it over: pick it once, then do `then`
+function shareHandOver(then) {
+  var cv = document.getElementById("sharecv"), s = shareShot;
+  if (handedOver(cv)) return then(cv);
+  var inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = function () {
+    var f = inp.files && inp.files[0];
+    if (!f || shareShot !== s) return;
+    s.cutUrl = URL.createObjectURL(f);
+    shareLoad(s, function () { shareDraw(); then(cv); });
+  };
+  shareSay("your browser shows this picture but will not hand it over &mdash; pick it once: <b>" + esc(s.name) +
+           "</b> in your Screenshots folder");
+  inp.click();
+}
+document.getElementById("sharebtn").onclick = function (e) { e.stopPropagation(); if (at >= 0) shareOpen(view[at]); };
+document.getElementById("shareclose").onclick = shareClose;
+document.getElementById("sharebox").onclick = function (e) { if (e.target.id === "sharebox") shareClose(); };
+document.getElementById("sharenames").onchange = function (e) { shareNames = !!e.target.checked; shareDraw(); };
+document.getElementById("sharesave").onclick = function () {
+  shareHandOver(function (cv) {
+    var a = document.createElement("a");
+    a.href = cv.toDataURL("image/jpeg", 0.92);
+    a.download = shareFileName(shareShot);
+    document.body.appendChild(a); a.click(); a.remove();
+    shareSay('<span class="ok">&#10003;</span> saved <b>' + esc(a.download) + "</b> to your Downloads folder &mdash; post it anywhere");
+  });
+};
+document.getElementById("sharecopy").onclick = function () {
+  shareHandOver(function (cv) {
+    var blob = new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(); }, "image/png"); });
+    navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(function () {
+      shareSay('<span class="ok">&#10003;</span> on your clipboard &mdash; paste it into a post');
+    }, function () {
+      shareSay('<span class="no">&#10007;</span> this browser would not copy a picture &mdash; use <b>SAVE IMAGE</b>');
+    });
+  });
+};
 
 document.getElementById("x").onclick = close;
 document.getElementById("prev").onclick = function () { step(-1); };
 document.getElementById("next").onclick = function () { step(1); };
 document.getElementById("box").onclick = function (e) { if (e.target.id === "box") close(); };
 document.addEventListener("keydown", function (e) {
+  if (shareShot) { if (e.key === "Escape") shareClose(); return; }   // the share panel is on top: Escape steps back to it
   if (e.key === "Escape") close();
   else if (e.key === "ArrowLeft") step(-1);
   else if (e.key === "ArrowRight") step(1);

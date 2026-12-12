@@ -14,6 +14,8 @@ lying beside you, the zooming map); new sections "The Clipper Lounge" and "Share
 flight look; `/bism lounge` and `/bism share` in the table. Pictures for the gallery (other players' names
 blurred): `C:\Users\arnol\Pictures\BiS-CF\2026-11-09\memories-*.jpg`.
 In the house voice (`_bisdev/docs/voice.md`): the opener talks; lists and tables stay flat.
+11 Dec 2026, for the next release (not on the live page yet - Arn: "dont release yet"): "Your album" gains every
+account + the character picker; "Share cards" gains the album's SHARE (any picture, feed sizes, two looks).
 
 ---
 
@@ -50,6 +52,8 @@ A page comes with the addon that turns your Screenshots folder into an album, ea
 
 Search for a zone, a boss, an item or a friend's name, or click a count to see only the boss kills. It works with the internet unplugged.
 
+**Every character, every account.** Alts on a second account folder (WoW often makes two) show up too, and a character picker beside the search shows one character's memories at a time.
+
 ## The journal, in game
 
 `/bism journal` opens a jetliner cockpit: two black glass screens, each doing one job in big, easy type. Keys along the top (MEMORIES, MAP, YEAR, and CHARACTER for this one or all of them), six memories a page on the left like a flight computer, and the one you pick on the right: a postcard of you in 3D, in what you wore that moment, with the boss you killed lying at your feet, then where, level, who was with you and how long the fight took.
@@ -74,6 +78,8 @@ Press LOUNGE on the journal (or `/bism lounge`) and the whole screen becomes a 1
 Press SHARE (or `/bism share`) and for a moment the whole screen becomes that memory's boarding pass, big and alone: the boss, where and when, how long it took, who was with you and the loot that dropped. One screenshot, then everything comes back. The album page cuts it down to just the ticket, with SAVE IMAGE, ready to post anywhere.
 
 **Names are hidden from the start**: you show as your class, your party as "4 friends: rogue, hunter, druid, mage". The NAMES key in the lounge flips them on.
+
+**Any picture, sized for posting.** Open any picture in the album and press SHARE. Your screenshot stays whole, even an ultrawide one, and the empty bands around it become the card: what happened, where, when and who. Pick a look, **Boarding pass** or **Clean** (your own picture blurred behind white type), and a size: 4:5 for Instagram and Facebook, 1:1, 16:9 for X and Discord, or 9:16 for stories. Then SAVE IMAGE or COPY. Your group's names stay hidden unless you tick them.
 
 ## Commands
 
