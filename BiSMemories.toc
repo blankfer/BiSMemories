@@ -33,5 +33,6 @@ Core\Lounge.lua
 Core\Share.lua
 Core\Pins.lua
 Core\DeckApp.lua
+Core\Studio.lua
 UI\Options.lua
 Core\Slash.lua

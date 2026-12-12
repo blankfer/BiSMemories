@@ -99,7 +99,7 @@ H.eq(NS.VERSION, TOC_VERSION, "version is the TOC's")
 -- THE API BEFORE LOGIN: the files are loaded, the saved notes are not. Every call answers, none throws.
 do
   local A = _G.BiSMemoriesAPI
-  H.ok(type(A) == "table" and A.major == 1 and A.version == 4, "BiSMemoriesAPI is there, major 1, version 4")
+  H.ok(type(A) == "table" and A.major == 1 and A.version == 5, "BiSMemoriesAPI is there, major 1, version 5")
   for _, call in ipairs({
     { "Ready", {} }, { "Memories", {} }, { "Latest", {} }, { "Kinds", {} }, { "TakeMemory", { "too early" } },
     { "ShareCard", { "BiSGuild", { title = "too early" } } }, { "ShareMemory", { "BiSGuild", 1 } },
@@ -1745,6 +1745,9 @@ end
 
   H.section("0.9.0: the journal - list, postcard, map, year")
   local J = NS.J
+  NS.REAL_UPRIGHT = NS.REAL_UPRIGHT or J.UPRIGHT
+  NS.REAL_OWN_CAM = NS.REAL_OWN_CAM or J.OWN_CAM
+  J.UPRIGHT, J.OWN_CAM = {}, {}                     -- these checks are about a boss that lies where it fell (Ragnaros stands: below)
   J.everyone, J.sel, J.page = nil, nil, "memories"
   wipe()
   local mine = { reason = "boss", detail = "first kill: Ragnaros", zone = "Molten Core", level = 60, at = os.time() - 600,
@@ -1828,6 +1831,10 @@ end
     J.Plates(shot, f.post)
     H.ok(strip(pl.you.word._text) == "ONE SHOT - 75%" and math.abs((pl.you.fill._w or 0) - (J.PLATE_W - 2) * 0.75) < 0.5,
          "ONE SHOT - 75%: three quarters filled", tostring((pl.you.fill._w or 0)))
+    H.ok(pl.you.word._color and pl.you.word._color[1] > 0.9, "the fill stops short of the word: the word white, even on a light colour")
+    shot.at = 10                                                    -- J.BRAG[11]: GG EZ - 100%
+    J.Plates(shot, f.post)
+    H.ok(pl.you.word._color and pl.you.word._color[1] < 0.1, "filled under the whole word: dark again")
     _G.RAID_CLASS_COLORS = { DRUID = { r = 0, g = 0.44, b = 0.87 } }        -- shaman blue (Chainheal's)
     J.Plates(druid, f.post)
     H.ok(pl.you.word._color and pl.you.word._color[1] > 0.9, "and white on a dark one (shaman blue)")
@@ -2733,6 +2740,7 @@ end)()
 
   H.section("8 Nov: the cockpit - the boss lies dead beside you")
   wipe()
+  NS.J.UPRIGHT, NS.J.OWN_CAM = {}, {} -- a boss that lies down and is stood back from (Ragnaros stands: the section after the studio's)
   HARNESS.knownCreature[11502] = nil
   local boss = { reason = "boss", detail = "first kill: Ragnaros", zone = "Molten Core", level = 60, at = os.time() - 60,
                  char = M.Me(), npc = 11502, secs = 250, file = "WoWScrnShot_110826_201500", with = { "Kumlance Wildhammer" } }
@@ -3887,7 +3895,7 @@ end)()
   H.ok(not any and #log > #entries, "share cards are kept in the album, not listed as memories in the journal")
 
   H.section("8 Nov: the share card - BiSMemoriesAPI.ShareCard (version 4)")
-  H.eq(A.version, 4, "BiSMemoriesAPI version 4")
+  H.ok(A.version >= 4, "BiSMemoriesAPI version 4 or later")
   local card = { title = "Onyxia", kind = "raid", line = "ALL 40 STANDING · 12:03", place = "Onyxia's Lair",
                  crew = { { name = "Macready-Firemaw", class = "HUNTER" }, { name = "Qazo", class = "MAGE" } },
                  cargo = { 17067, "|cffa335ee|Hitem:16914::::::::60:::::|h[Netherwind Crown]|h|r" }, npc = 10184 }
@@ -4807,6 +4815,116 @@ end)()
 
   for _, k in ipairs(KEYS) do _G[k] = keep[k] end   -- by name: one that was nil goes back to nil
   d.gap, d.delay = keepGap, keepDelay
+end)()
+
+;(function()
+  H.section("12 Dec 2026: the studio's shot list (BiS Studio)")
+  local M, J, ST = NS.M, NS.J, NS.Studio
+  local d = _G.BiSMemoriesDB
+  local keepGap, keepDelay, keepTime, keepShot = d.gap, d.delay, _G.GetTime, _G.Screenshot
+  local clock = 4e16
+  _G.GetTime = function() clock = clock + 100 return clock end
+  _G.Screenshot = function() end
+  d.gap, d.delay = 0, 0
+  local api = _G.BiSMemoriesAPI
+  H.ok(api.version >= 5 and type(api.StudioShots) == "function", "the API offers the studio its list (version 5)")
+  local shots = api.StudioShots()
+  H.ok(type(shots) == "table" and #shots >= 3, "a list of shots", tostring(shots and #shots))
+  local ids = {}
+  for _, s in ipairs(shots) do
+    ids[s.id] = s
+    H.ok(type(s.title) == "string" and type(s.caption) == "string" and type(s.Stage) == "function" and type(s.Clear) == "function"
+         and type(s.wait) == "number", s.id .. ": a title, a caption, a stage, a way back")
+    for _, f in ipairs(s.files) do
+      local fh = io.open(ROOT .. "/" .. f, "r")
+      H.ok(fh ~= nil, s.id .. ": '" .. f .. "' is a real file (the PC's changed-check reads it)")
+      if fh then fh:close() end
+    end
+  end
+  H.ok(ids["journal-boss"] and ids["journal-death"] and ids["lounge"], "the journal (a kill, a death) and the lounge")
+  shots[1].files[1] = "changed"
+  H.ok(ST.SHOTS[1].files[1] ~= "changed", "the list is a copy: editing it changes nothing here")
+
+  local realEntries, logN = J.Entries, #M.Log()
+  local frame = ids["journal-boss"].Stage()
+  H.ok(frame == J.frame and frame:IsShown(), "STAGE: the journal opens, and is the frame to crop to")
+  H.ok(J.sel and J.sel.detail == "first kill: Ragnaros" and #J.Entries() == 5, "on the pretend raid night, a first kill chosen")
+  H.ok(J.frame.post.plates and J.frame.post.plates.them:IsShown(), "the postcard's nameplates are in the picture")
+  H.eq(#M.Log(), logN, "the pretend night is SHOWN, never written to the log")
+  local mid = M.Shoot("manual", "a real moment mid-run")
+  H.ok(mid and M.Log()[1] == mid and #M.Log() == logN + 1, "a real memory taken mid-run lands in the real log")
+  local inNight = false
+  for _, e in ipairs(J.Entries()) do if e == mid then inNight = true end end
+  H.ok(not inNight, "and not in the pretend night")
+  ids["journal-death"].Stage()                                     -- staged twice before a Clear: still one way back
+  H.ok(J.sel and J.sel.reason == "death" and J.frame.post.plates.you:IsShown(), "a death staged the same way")
+  ids["journal-death"].Clear()
+  H.ok(J.Entries == realEntries and not J.frame:IsShown() and J.sel == nil, "CLEAR: the real list back, the journal shut, nothing chosen")
+  local back = ids["lounge"].Stage()
+  H.ok(back and back:IsShown() and NS.Lounge.list and #NS.Lounge.list == 5, "the lounge opens on the pretend night")
+  ids["lounge"].Clear()
+  H.ok(not back:IsShown() and J.Entries == realEntries, "and closes, everything back")
+  table.remove(M.Log(), 1)
+  H.eq(#M.Log(), logN, "(the test's own memory taken away again)")
+  _G.GetTime, _G.Screenshot = keepTime, keepShot
+  d.gap, d.delay = keepGap, keepDelay
+end)()
+
+;(function()
+  H.section("12 Dec 2026: Ragnaros stands - his death pose sinks him (BiS Studio's first picture)")
+  local J = NS.J
+  J.UPRIGHT, J.OWN_CAM = NS.REAL_UPRIGHT, NS.REAL_OWN_CAM
+  local function model() return { HasAnimation = function() return true end, SetAnimation = function(self, a) self.anim = a end,
+                                   SetPortraitZoom = function() end, SetCamDistanceScale = function(self, v) self.cam = v end,
+                                   SetModelScale = function(self, v) self.scale = v end } end
+  local m = model()
+  J.Look(m, { reason = "boss", npc = 11502 })
+  H.eq(m.anim, 0, "Ragnaros stands")
+  H.ok(m.cam == nil and m.scale == nil and m.lookedFor,
+       "and nothing re-frames him (any call after he draws makes him a fleck) - still marked drawn")
+  m = model()
+  J.Look(m, { reason = "boss", npc = 12118 })
+  H.eq(m.cam, J.BOSS_CAM, "any other boss: the camera stands back")
+  m = model()
+  J.Look(m, { reason = "boss", npc = 12118 })
+  H.eq(m.anim, J.DEAD, "any other boss still lies where it fell")
+  m = model()
+  J.Look(m, { reason = "boss" })
+  H.eq(m.anim, J.DEAD, "a note without an npc: lies down, no error")
+end)()
+
+;(function()
+  H.section("12 Dec 2026: on a death your camera stands back (the studio's picture)")
+  local J, M = NS.J, NS.M
+  local keepTimer, q = _G.C_Timer, {}
+  _G.C_Timer = { After = function(_, fn) q[#q + 1] = fn end }
+  local function drain() local list = q q = {} for _, fn in ipairs(list) do fn() end end
+  local you = { shown = true, IsShown = function(self) return self.shown end,
+                SetCamDistanceScale = function(self, v) self.cam = v end }
+  local death = { reason = "death", char = M.Me(), killer = "Lucifron" }
+  J.YouCam(you, death)
+  H.eq(you.cam, J.DEATH_CAM, "a death: further back")
+  H.ok(J.DEATH_CAM > 1, "further than the client's own")
+  you.cam = 1                                    -- the model finished loading and reset it
+  drain()
+  H.eq(you.cam, J.DEATH_CAM, "set again once the model has loaded")
+  local boss = { reason = "boss", char = M.Me() }
+  J.YouCam(you, boss)
+  H.eq(you.cam, 1, "a boss kill: the client's own distance")
+  q = {}
+  J.YouCam(you, death)
+  J.YouCam(you, boss)
+  q[1]()                                         -- the death's late set comes due, the boss memory is up
+  H.eq(you.cam, 1, "the death's late set never lands on the next memory")
+  q = {}
+  -- the journal's own postcard asks for it
+  if not J.frame then J.Show() end
+  J.Postcard(death)
+  H.eq(J.frame.post.you._cam, J.DEATH_CAM, "the journal's postcard: your death, the camera back")
+  J.Postcard(boss)
+  H.eq(J.frame.post.you._cam, 1, "and a boss kill, the client's own")
+  q = {}
+  _G.C_Timer = keepTimer
 end)()
 
 H.report()

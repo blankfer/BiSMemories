@@ -52,6 +52,17 @@ J.DATA = { { "where", "WHERE" }, { "lvl", "LEVEL" }, { "with", "WITH", 42 }, { "
 J.LOAD_WAIT, J.LOAD_TRIES = 0.6, 3
 J.SNAP_WAIT = 0.3          -- SNAP: the journal fades out of the picture first (11 Dec 2026)
 J.DEAD, J.BOSS_CAM = 6, 1.5
+-- bosses whose death pose hides them stand instead (npc ids). Ragnaros sinks into his lava: BiS Studio's first picture
+-- (12 Dec 2026) showed a lone flame where he should lie.
+J.UPRIGHT = { [11502] = true }
+-- bosses framed their own way (npc id -> function(model)). Ragnaros: NOTHING - BiS Studio's probes (12 Dec 2026, Arn:
+-- "ragnaros appears normal size and then it goes tiny") showed ANY call after he draws (camera distance 0.15-1.5,
+-- portrait zoom, model scale 0.45-0.75, position) re-frames him as a fleck of fire; only the client's first framing
+-- shows him, big, his head past the top
+J.OWN_CAM = { [11502] = function() end }
+-- a death: your camera stands back so you, lying, are all in and clear of your nameplate (Arn, 12 Dec 2026, from the
+-- studio's picture: "move the camera back on deaths"); any other memory the client's own distance (1)
+J.DEATH_CAM = 1.6
 local GAP = 3 * 60 * 60             -- seconds of quiet that end a raid night (same rule as the album)
 
 -- THE DISPLAYS' COLOURS, each with ONE meaning, the way a jetliner's glass uses them: GREEN good / lit / selected-ok,
@@ -876,7 +887,9 @@ function J.Look(m, e)
   local anim = 0
   if type(e) == "table" and e.reason == "boss" then
     anim = J.DEAD
-    if m.HasAnimation then
+    if J.UPRIGHT[tonumber(e.npc) or 0] then
+      anim = 0
+    elseif m.HasAnimation then
       local ok, has = pcall(m.HasAnimation, m, J.DEAD)
       if ok and has == false then anim = 1 end
     end
@@ -890,8 +903,13 @@ function J.Look(m, e)
     end
   end
   pcall(m.SetAnimation, m, anim)
-  pcall(m.SetPortraitZoom, m, 0)
-  pcall(m.SetCamDistanceScale, m, J.BOSS_CAM)
+  local own = type(e) == "table" and J.OWN_CAM[tonumber(e.npc) or 0]
+  if type(own) == "function" then
+    pcall(own, m)
+  else
+    pcall(m.SetPortraitZoom, m, 0)
+    pcall(m.SetCamDistanceScale, m, J.BOSS_CAM)
+  end
   m.lookedFor = e                                        -- drawn and posed: the share card waits for this
 end
 
@@ -916,6 +934,19 @@ function J.Ask(m, e, body, tries)
     if tries == 2 and body.display and body.npc then body = { npc = body.npc } end   -- the model would not: the creature
     J.Ask(m, e, body, tries)
   end)
+end
+
+--- Your camera: J.DEATH_CAM on a death, else 1. A model that is still loading may reset it, so it is set again
+--- J.LOAD_WAIT later while the same memory is up.
+function J.YouCam(you, e)
+  local s = (type(e) == "table" and e.reason == "death") and J.DEATH_CAM or 1
+  you.camFor = e
+  pcall(you.SetCamDistanceScale, you, s)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(J.LOAD_WAIT, function()
+      if you.camFor == e and you:IsShown() then pcall(you.SetCamDistanceScale, you, s) end
+    end)
+  end
 end
 
 --- THE POSTCARD: you in 3D, in what you wore and the moment's pose, beside its creature - a boss you killed lying
@@ -949,6 +980,7 @@ function J.Postcard(e, p)
     pcall(you.SetFacing, you, 0.5)
     p.poseStep = 0
     pcall(you.SetAnimation, you, J.PoseFor(e, 0))
+    J.YouCam(you, e)
     J.PoseClick(you, p)
   else
     you:Hide()
@@ -981,6 +1013,7 @@ end
 -- AT THE FEET (Arn, 12 Dec, on the first look in game: over the head "is gonna cause a lot of overlapping issues"): both
 -- plates sit on the floor under their model, J.PLATE_FLOOR px up from its bottom - standing or lying
 J.PLATE_W, J.PLATE_BAR, J.PLATE_FLOOR = 150, 12, 2
+J.WORD_UNDER = 80          -- the fill reaches under the whole word from this % on (the word is centred, ~70% wide)
 J.SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"   -- the raid skull, at the fallen bar's left end
 --- THE BRAG (12 Dec 2026, Arn: "since we cant find our health maybe we do a joke/silly line % like owning 100% easy
 --- 100% no sweat 100% 1 shot 75% a lil random but not accurate just as a joke"): your standing bar after a boss kill
@@ -1056,8 +1089,10 @@ function J.Plates(e, p)
         pl.fill:SetWidth(math.max(1, (J.PLATE_W - 2) * (tonumber(s.pct) or 100) / 100))   -- to the brag's number
         pl.fill:Show()
         pl.edge:SetColorTexture(c.r, c.g, c.b)
-        -- the word dark on a light colour (druid, priest, rogue...), white on a dark one (shaman blue, warlock)
-        pl.word:SetTextColor(J.Glass((0.299 * c.r + 0.587 * c.g + 0.114 * c.b) >= 0.5 and "black" or "white"))
+        -- the word dark on a light colour (druid, priest, rogue...), white on a dark one (shaman blue, warlock) - and
+        -- white whenever the fill stops short of the word (CLOSE CALL - 12%: black on the empty well, the studio's picture)
+        local light = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) >= 0.5
+        pl.word:SetTextColor(J.Glass(light and (tonumber(s.pct) or 100) >= J.WORD_UNDER and "black" or "white"))
       else
         pl.fill:Hide()
       end
