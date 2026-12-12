@@ -460,8 +460,32 @@ end
 --- them to bis pal or invite them again"): Forever's UnitName is the first name only ("Chain" of "Chain
 --- Healz") - an invite a year on needs the whole one, which GetUnitName(unit, false) gives. And the class,
 --- for the colour. -> names, classes (the same order)
+--- A group member's role as the game knows it (12 Dec 2026, Arn: "who was tank healer dps"): the role set in the group
+--- (UnitGroupRolesAssigned: TANK / HEALER / DAMAGER), else a raid's main tank (GetRaidRosterInfo's tenth answer).
+--- Never guessed from the class - a shaman, a druid, a paladin can be any of the three. nil when the game does not know.
+M.ROLES = { TANK = true, HEALER = true, DAMAGER = true }
+function M.Role(unit, raidIndex)
+  if UnitGroupRolesAssigned then
+    local ok, r = pcall(UnitGroupRolesAssigned, unit)
+    r = ok and plain(r) or nil
+    if type(r) == "string" and M.ROLES[r] then return r end
+  end
+  if raidIndex and GetRaidRosterInfo then
+    local ok, _, _, _, _, _, _, _, _, _, role = pcall(GetRaidRosterInfo, raidIndex)
+    if ok and plain(role) == "MAINTANK" then return "TANK" end
+  end
+  return nil
+end
+--- The guild's name as the game tells it now, or nil (12 Dec 2026, Arn: "also show guild name on the share").
+function M.Guild()
+  if not GetGuildInfo then return nil end
+  local ok, g = pcall(GetGuildInfo, "player")
+  g = ok and plain(g) or nil
+  return (type(g) == "string" and g ~= "") and g or nil
+end
+
 local function party()
-  local names, classes = {}, {}
+  local names, classes, roles = {}, {}, {}
   local n = plain(GetNumGroupMembers and GetNumGroupMembers()) or 0
   local raid = IsInRaid and IsInRaid()
   for i = 1, n do
@@ -477,10 +501,11 @@ local function party()
         names[#names + 1] = (who:gsub("%-.*$", ""))
         local cls = UnitClass and plain(select(2, UnitClass(unit)))
         classes[#names] = type(cls) == "string" and cls or false
+        roles[#names] = M.Role(unit, raid and i) or false
       end
     end
   end
-  return names, classes
+  return names, classes, roles
 end
 M.Party = party
 
@@ -777,10 +802,15 @@ function M.Shoot(reason, detail, from, extra)
   local class, race
   if UnitClass then class = select(2, UnitClass("player")) end
   if UnitRace then race = select(2, UnitRace("player")) end
-  local with, withClass = party()
+  local with, withClass, withRole = party()
+  local anyRole = false
+  for _, r in pairs(withRole) do if r then anyRole = true end end
   local entry = {
     with = with,
     withClass = withClass,
+    withRole = anyRole and withRole or nil,   -- (12 Dec 2026) only when somebody in the group has one
+    role = M.Role("player"),
+    guild = M.Guild(),
     reason = reason,
     detail = detail,
     zone = where(),

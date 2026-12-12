@@ -118,6 +118,14 @@ const hid = sctx.shareWords({ at, note: bossNote }, false), shown = sctx.shareWo
 ok(hid.crew === "with 4 friends" && hid.who === "Chainheal", "names hidden by default: a count, and your own name without the realm");
 ok(shown.crew.indexOf("Obeo Blooz") > 0, "ticked: the names");
 ok(!JSON.stringify(hid).includes("Obeo"), "hidden means nowhere on the card");
+// SHOW (12 Dec 2026): each line on or off; the guild only from a note that kept one
+const gNote = Object.assign({}, bossNote, { guild: "Heathens" });
+const allOn = sctx.shareWords({ at, note: gNote }, false), none = sctx.shareWords({ at, note: gNote }, true, { guild: false, level: false, date: false, group: false });
+ok(allOn.guild === "Heathens" && sctx.shareYou(allOn) === "Chainheal <Heathens>", "the guild: Chainheal <Heathens>");
+ok(sctx.shareWords({ at, note: bossNote }, false).guild === "" && sctx.shareYou(hid) === "Chainheal", "no guild kept: just the name");
+ok(none.guild === "" && none.level === "" && none.date === "" && none.time === "" && none.crew === "" && none.code === "BOS",
+   "SHOW all off: no guild, level, date or group - not even with names ticked", JSON.stringify(none));
+ok(!JSON.stringify(none).includes("Obeo") && none.title && none.zone, "and the title and place stay");
 const loot = sctx.shareWords({ at, note: { reason: "loot", detail: "|cffa335ee|Hitem:32577:::::70:::::|h[Living Earth Bindings]|h|r", zone: "Karazhan" } }, false);
 ok(loot.title === "Living Earth Bindings" && loot.sub === "", "an item link is its name; a zone with no sub-zone", loot.title);
 ok(sctx.shareWords({ name: "x.jpg" }, false).title === "A memory", "a picture with no note still makes a card");
@@ -125,7 +133,14 @@ const LONG = { at, note: Object.assign({}, bossNote, { detail: "first kill: Lord
   zone: "Hyjal Summit - The Throne of Archimonde, the World Tree's Last Stand", char: "Chainhealmasterultra-" }) };
 const SHOTS = [["21:9", 3440, 1440], ["16:9", 1920, 1080], ["32:9", 5120, 1440]];
 const NOTES = [["level up", { at, note: { reason: "levelup", detail: "level 2", zone: "Zephras Isle - Thendal Grove", level: "2", char: "Innervate-" } }],
-  ["boss + crew", { at, note: bossNote }], ["long words", LONG]];
+  ["boss + crew", { at, note: bossNote }], ["long words", LONG],
+  // Arn's card, 12 Dec 2026 ("does not wrap text neat, too cutt off"): a raid death, all 19 names shown, a guild
+  ["raid death, 19 names", { at, note: { reason: "death", detail: "died fighting Bandalar, Summit Guardian", zone: "The Rootspire",
+    level: "60", char: "Chainheal-", guild: "Heathens", with: ["Haden Gorefury", "Rai Shanks", "Yuzu Hime", "Tzedek Heltain", "East Coast",
+    "Bloodbow Whk", "Tri Aric", "Grux Deadeye", "Ariarie Tempest", "Zoltraak Qual", "Manevan First", "Babe Dole", "Kiiz Cristo",
+    "Berry Great", "Old Magus", "Stupidpriest Floortank", "Hav Low", "Forge Hammer", "Frankadank Sithlord"] } }]];
+// WRAPPED, NOT CUT: on the tall sizes these words have the room to wrap whole - none may end in "..."
+const WHOLE = { "raid death, 19 names": ["Died fighting Bandalar, Summit Guardian", "Heathens"], "long words": ["Lord Victor Nefarius"] };
 const hit = (a, b) => a.x1 < b.x2 - 1 && b.x1 < a.x2 - 1 && a.y1 < b.y2 - 1 && b.y1 < a.y2 - 1;
 let layouts = 0;
 for (const look of Object.keys(sctx.SHARE_DRAW)) for (const z of sctx.SHARE_SIZES) for (const [shape, iw, ih] of SHOTS) for (const [what, s] of NOTES) {
@@ -139,6 +154,11 @@ for (const look of Object.keys(sctx.SHARE_DRAW)) for (const z of sctx.SHARE_SIZE
     return { t: k.t, size: k.size, x1, x2: x1 + w, y1: k.y - k.size * 0.8, y2: k.y + k.size * 0.22 };
   });
   words += boxes.length;
+  if (z.h >= z.w && WHOLE[what]) {
+    const all = c.calls.map(k => k.t).join(" ").replace(/\s+/g, " ");
+    WHOLE[what].forEach(wd => ok(all.indexOf(wd) >= 0, name + ": '" + wd + "' wrapped whole, not cut", all.slice(0, 160)));
+    if (look === "clean" && what === "raid death, 19 names") ok(all.indexOf("Frankadank Sithlord") >= 0, name + ": all 19 names fit", all.slice(-120));
+  }
   const pic = { x1: p.x - 6, x2: p.x + p.w + 6, y1: p.y - 6, y2: p.y + p.h + 6 };
   boxes.forEach(b => {
     ok(b.x1 >= -1 && b.x2 <= z.w + 1 && b.y1 >= -1 && b.y2 <= z.h + 1, name + ": '" + b.t + "' on the card");

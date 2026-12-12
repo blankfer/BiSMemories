@@ -110,6 +110,11 @@ Read ../_bisdev/CLAUDE.md first.
   hidden unless ticked), `shareText` (shrinks to 60% / 12 px, then "..."). Look + size kept in localStorage. A pick (the
   canvas-taint rule) first puts the picture's whole path on the clipboard (`clipPath` / `shotPath`: Ctrl+V, Enter in
   the file window), then draws on a fresh canvas (`freshCanvas` - a canvas once marked stays marked; Arn found it live).
+  WRAP + SHOW + GUILD (12 Dec 2026): words wrap at spaces (`shareWrap` / `shareFit` - biggest size down to 60% / 12 px
+  that fits `max` wide, `lines` lines and `room` tall; `sharePut` draws a block from its top, `SHARE_LEAD`), "..." only
+  past that; the group is a block of its own (clean) or a row (tall pass) / cell (wide pass). `SHARE_SHOW` (guild,
+  level, date, group) kept in `sharePick.show`. Notes keep `guild` (`M.Guild`), `role` and `withRole` (`M.Role`: the
+  role the group set, else a raid's MAINTANK; never guessed from the class) since 12 Dec.
   `dev/album-test.js` (node, by hand) lays out 72 cards and keeps every word on the card, off the picture, apart.
 - `UI/Options.lua` (`ns.CFG`): BiSTheme's options window in two columns, the minimap button (kit standard, Minimap
   minor 5: left = journal, right = `CFG.Toggle`, our own options window - right-click again closes it, never the

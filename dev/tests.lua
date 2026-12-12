@@ -4691,4 +4691,55 @@ end)()
   d.gap, d.delay, _G.Screenshot, _G.GetTime, _G.C_Timer, _G.GetBindingKey = keepGap, keepDelay, keepShot, keepGT, keepTimer, keepBK
 end)()
 
+-- THE GUILD AND WHO DID WHAT (12 Dec 2026, Arn: "also show guild name on the share" / "who was tank healer dps").
+-- The client's shapes: UnitGroupRolesAssigned answers "NONE" when no role is set (most of Classic), GetRaidRosterInfo's
+-- tenth answer is "MAINTANK" / "MAINASSIST" / nil; GetGuildInfo answers nil out of a guild.
+;(function()
+  H.section("12 Dec 2026: guild and roles on the note")
+  local M = NS.M
+  local d = _G.BiSMemoriesDB
+  local keep, KEYS = {}, { "GetNumGroupMembers", "IsInRaid", "UnitExists", "UnitIsUnit", "GetUnitName", "UnitClass",
+                           "UnitGroupRolesAssigned", "GetRaidRosterInfo", "GetGuildInfo", "GetTime", "Screenshot" }
+  for _, k in ipairs(KEYS) do keep[k] = _G[k] end
+  local keepGap, keepDelay = d.gap, d.delay
+  local clock = 3e16
+  _G.GetTime = function() clock = clock + 100 return clock end
+  _G.Screenshot = function() end
+  d.gap, d.delay = 0, 0
+  H.cvars.HDROutput = "0"
+  local RAID = { -- raid1 is you
+    { name = "Kumlust", class = "SHAMAN", role = "HEALER" },
+    { name = "Bigdave", class = "WARRIOR", role = "NONE", flag = "MAINTANK" },
+    { name = "Haden", class = "PRIEST", role = "HEALER" },
+    { name = "Rai", class = "ROGUE", role = "NONE" },
+  }
+  local function idx(u) return tonumber(u:match("^raid(%d+)$")) end
+  _G.GetNumGroupMembers = function() return #RAID end
+  _G.IsInRaid = function() return true end
+  _G.UnitExists = function(u) return u == "player" or (idx(u) and RAID[idx(u)]) ~= nil end
+  _G.UnitIsUnit = function(a, b) return (a == "raid1" and b == "player") or a == b end
+  _G.GetUnitName = function(u) local r = RAID[idx(u) or 0] return r and r.name end
+  _G.UnitClass = function(u) local r = u == "player" and RAID[1] or RAID[idx(u) or 0] return r and r.class, r and r.class end
+  _G.UnitGroupRolesAssigned = function(u) local r = u == "player" and RAID[1] or RAID[idx(u) or 0] return r and r.role or "NONE" end
+  _G.GetRaidRosterInfo = function(i) local r = RAID[i] if not r then return nil end
+    return r.name, 0, 1, 60, r.class, r.class, "Zone", true, false, r.flag, false, r.role end
+  _G.GetGuildInfo = function() return "Heathens", "Raider", 3 end
+
+  local e = M.Shoot("manual", "roles")
+  H.ok(e and e.guild == "Heathens", "the note keeps your guild", tostring(e and e.guild))
+  H.eq(e.role, "HEALER", "and your own role")
+  H.ok(e.with[1] == "Bigdave" and e.withRole[1] == "TANK", "a raid's main tank is a tank (no role set)", tostring(e.withRole[1]))
+  H.ok(e.withRole[2] == "HEALER" and e.withRole[3] == false, "a set role kept; none set = false, never a guess from the class")
+  H.ok(e.withClass[3] == "ROGUE", "classes still beside them")
+  for i, r in ipairs(RAID) do r.role, r.flag = "NONE", nil end
+  local e2 = M.Shoot("manual", "no roles")
+  H.ok(e2.withRole == nil and e2.role == nil, "nobody has a role: no withRole on the note at all")
+  _G.GetGuildInfo = function() return nil end
+  H.ok(M.Shoot("manual", "no guild").guild == nil, "out of a guild: no guild")
+  for i = 1, 3 do table.remove(M.Log(), 1) end
+
+  for _, k in ipairs(KEYS) do _G[k] = keep[k] end   -- by name: one that was nil goes back to nil
+  d.gap, d.delay = keepGap, keepDelay
+end)()
+
 H.report()

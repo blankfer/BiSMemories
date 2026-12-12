@@ -382,6 +382,7 @@
     <div class="shareside">
       <div class="sharelab">LOOK</div><div class="sharerow" id="sharelooks"></div>
       <div class="sharelab">SIZE</div><div class="sharerow" id="sharesizes"></div>
+      <div class="sharelab">SHOW</div><div class="sharerow" id="shareshow"></div>
       <label class="sharenames" id="sharenameslab"><input type="checkbox" id="sharenames"> show the names of who was with you</label>
       <div class="sharerow"><button class="sbtn" id="sharesave" type="button">SAVE IMAGE</button>
         <button class="sbtn alt" id="sharecopy" type="button">COPY</button></div>
@@ -910,32 +911,78 @@ var SHARE_INK = { teal: "#1f4f57", walnut: "#4a2e1c", paper: "#ece2c9", stub: "#
 function plainOf(t) {
   return String(pretty(t)).replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
-function shareWords(s, names) {
+// `show` (12 Dec 2026, Arn: "should have more options, also show guild name"): which lines the card carries - guild,
+// level, date, group - each on unless set false. `names` = the group by name (else a count), never remembered.
+function shareWords(s, names, show) {
   var n = (s && s.note) || {}, d = s && s.at, zone = String(n.zone || ""), cut = zone.indexOf(" - "), w = n.with || [];
+  var on = function (k) { return !show || show[k] !== false; };
   var title = plainOf(n.detail || "") || (n.reason ? word(n.reason) : "A memory");
+  var lvl = on("level") && n.level ? String(n.level) : "";
   return {
     kind: (n.reason ? word(n.reason) : "Memory").toUpperCase(),
-    code: (SHARE_CODE[n.reason] || "MEM") + (n.level ? " " + n.level : ""),
+    code: (SHARE_CODE[n.reason] || "MEM") + (lvl ? " " + lvl : ""),
     title: title.charAt(0).toUpperCase() + title.slice(1),
     zone: cut > 0 ? zone.slice(0, cut) : zone, sub: cut > 0 ? zone.slice(cut + 3) : "",
-    who: String(n.char || "").replace(/-.*$/, ""), level: n.level ? String(n.level) : "",
-    date: d ? d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear() : "",
-    time: d ? pad2(d.getHours()) + ":" + pad2(d.getMinutes()) : "",
-    crew: !w.length ? "" : names ? "with " + w.join(", ") : "with " + w.length + (w.length === 1 ? " friend" : " friends")
+    who: String(n.char || "").replace(/-.*$/, ""), level: lvl,
+    guild: on("guild") && typeof n.guild === "string" ? n.guild : "",
+    date: on("date") && d ? d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear() : "",
+    time: on("date") && d ? pad2(d.getHours()) + ":" + pad2(d.getMinutes()) : "",
+    crew: !on("group") || !w.length ? "" : names ? "with " + w.join(", ") : "with " + w.length + (w.length === 1 ? " friend" : " friends")
   };
 }
+// you, as the card names you: "Chainheal <Heathens>"
+function shareYou(t) { return t.who + (t.guild ? " <" + t.guild + ">" : ""); }
 // a word at a size, shrunk until it fits `max` wide - but never below what reads (60%, 12 px): past that it is cut, "..."
 function shareText(ctx, t, x, y, weight, family, size, col, align, max) {
   var s = size, floor = Math.min(size, Math.max(size * 0.6, 12));
   t = String(t);
   ctx.font = weight + " " + Math.round(s) + "px " + family;
   while (max && s > floor && ctx.measureText(t).width > max) { s -= 1; ctx.font = weight + " " + Math.round(s) + "px " + family; }
-  if (max && ctx.measureText(t).width > max) {
-    while (t.length > 1 && ctx.measureText(t + "…").width > max) t = t.slice(0, -1);
-    t = t.replace(/[\s,·-]+$/, "") + "…";
-  }
+  if (max && ctx.measureText(t).width > max) t = shareCut(ctx, t, max, true);
   ctx.fillStyle = col; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic";
   ctx.fillText(t, x, y);
+}
+function shareCut(ctx, t, max, dots) {
+  while (t.length > 1 && ctx.measureText(t + (dots ? "…" : "")).width > max) t = t.slice(0, -1);
+  return dots ? t.replace(/[\s,·-]+$/, "") + "…" : t;
+}
+/* WORDS THAT WRAP (12 Dec 2026, Arn: "does not wrap text neat, too cutt off"). A long title or group no longer shrinks to
+   one line and loses its end: it wraps at the spaces onto up to `lines` lines, at the biggest size (down to 60% / 12 px)
+   that fits `max` wide and `room` tall. Only what still does not fit at the floor ends in "...". Each line sits
+   SHARE_LEAD of its size below the last; sharePut draws the block from its top and answers where it ended. */
+var SHARE_LEAD = 1.18;
+function shareWrap(ctx, t, max) {
+  var words = String(t).split(/\s+/).filter(Boolean), out = [], cur = "";
+  for (var i = 0; i < words.length; i++) {
+    var next = cur ? cur + " " + words[i] : words[i];
+    if (!cur || ctx.measureText(next).width <= max) cur = next;
+    else { out.push(cur); cur = words[i]; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function shareFit(ctx, t, weight, family, size, max, lines, room) {
+  var floor = Math.min(size, Math.max(size * 0.6, 12)), s = Math.max(1, Math.floor(size)), got, i;
+  var wide = function (l) { return ctx.measureText(l).width > max; };
+  for (;;) {
+    ctx.font = weight + " " + s + "px " + family;
+    got = shareWrap(ctx, t, max);
+    var tall = room ? got.length * s * SHARE_LEAD > room + 0.5 : false;
+    if ((got.length <= lines && !got.some(wide) && !tall) || s - 1 < floor) break;
+    s -= 1;
+  }
+  var keep = Math.max(1, Math.min(lines, room ? Math.floor((room + 0.5) / (s * SHARE_LEAD)) : lines));
+  if (got.length > keep) {
+    var last = got.slice(keep - 1).join(" ");
+    got = got.slice(0, keep - 1).concat([shareCut(ctx, last, max, true)]);
+  }
+  for (i = 0; i < got.length; i++) if (wide(got[i])) got[i] = shareCut(ctx, got[i], max, true);
+  return { lines: got, size: s, h: got.length * s * SHARE_LEAD, font: weight + " " + s + "px " + family };
+}
+function sharePut(ctx, f, x, top, col, align) {
+  ctx.font = f.font; ctx.fillStyle = col; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic";
+  for (var i = 0; i < f.lines.length; i++) ctx.fillText(f.lines[i], x, top + f.size * (0.85 + i * SHARE_LEAD));
+  return top + f.h;
 }
 // where the picture sits: full width less an inset - but never so tall that the card gets less than `need` of the
 // height (a 16:9 monitor's picture at a 16:9 size would leave none: it shrinks, centred) - and a share of the free
@@ -958,10 +1005,15 @@ var SHARE_DRAW = {
     var p = sharePlace(W, H, img, port ? 4 * u : 9 * u, port ? 0.36 : 0.12, port ? 0.45 * H : 0.27 * H);
     var band = p.y - gap;
     ctx.fillStyle = C.teal; ctx.fillRect(0, 0, W, port ? band : p.y - 0.6 * u);
-    if (port) {
-      shareText(ctx, "BiS> MEMORIES  ·  BOARDING PASS", 6 * u, band * 0.26, "600", SHARE_WIDE, Math.min(3 * u, band * 0.1), C.paper, "left", W - 12 * u);
-      shareText(ctx, t.title, 6 * u, band * 0.66, "700", SHARE_WIDE, Math.min(9 * u, band * 0.3), "#fff", "left", W - 12 * u);
-      shareText(ctx, t.kind + (t.zone ? "  ·  " + t.zone : ""), 6 * u, band * 0.88, "600", SHARE_SANS, Math.min(3.4 * u, band * 0.11), C.tangerine, "left", W - 12 * u);
+    if (port) {                                       // the teal band: brand, the title (wrapping), what and where
+      var mw = W - 12 * u, bp = Math.min(3 * u, band * 0.08), bg = Math.min(1.6 * u, band * 0.04);
+      var bf = shareFit(ctx, "BiS> MEMORIES  ·  BOARDING PASS", "600", SHARE_WIDE, Math.min(3 * u, band * 0.1), mw, 1);
+      var kf = shareFit(ctx, t.kind + (t.zone ? "  ·  " + t.zone : ""), "600", SHARE_SANS, Math.min(3.4 * u, band * 0.11), mw, 1);
+      var tf = shareFit(ctx, t.title, "700", SHARE_WIDE, Math.min(9 * u, band * 0.3), mw, 3, band - bp * 2 - bf.h - kf.h - bg * 2);
+      var top = Math.max(bp, (band - (bf.h + tf.h + kf.h + bg * 2)) / 2);
+      top = sharePut(ctx, bf, 6 * u, top, C.paper) + bg;
+      top = sharePut(ctx, tf, 6 * u, top, "#fff") + bg;
+      sharePut(ctx, kf, 6 * u, top, C.tangerine);
     }
     ctx.fillStyle = C.paper; ctx.fillRect(p.x - 6, p.y - 6, p.w + 12, p.h + 12);
     ctx.drawImage(img, p.x, p.y, p.w, p.h);
@@ -973,22 +1025,38 @@ var SHARE_DRAW = {
     ctx.fillStyle = C.walnut;
     for (y = ty + 10; y < ty + th - 6; y += 18) { ctx.beginPath(); ctx.arc(tx + tw - stub - 2, y, 3.5, 0, 7); ctx.fill(); }
     var fx = tx + (port ? 3 * u : 1.6 * u), area = tw - stub - (port ? 6 * u : 3.2 * u);
-    if (!port) {                                      // widescreen: the title on the ticket's left
-      var tw0 = (tw - stub) * 0.36;
-      shareText(ctx, "BOARDING PASS · " + t.kind, fx, ty + th * 0.2, "700", SHARE_SANS, Math.min(0.9 * u, th * 0.07), C.tangerine, "left", tw0 - 2 * u);
-      shareText(ctx, t.title, fx, ty + th * 0.52, "800", SHARE_WIDE, Math.min(3.2 * u, th * 0.24), C.ink, "left", tw0 - 2 * u);
-      shareText(ctx, [t.zone, t.sub].filter(Boolean).join(" - "), fx, ty + th * 0.74, "600", SHARE_SANS, Math.min(1.2 * u, th * 0.09), C.muted, "left", tw0 - 2 * u);
+    if (!port) {                                      // widescreen: the title block on the ticket's left, centred
+      var tw0 = (tw - stub) * 0.36, cw0 = tw0 - 2 * u, sg = 0.5 * u;
+      var k2 = shareFit(ctx, "BOARDING PASS · " + t.kind, "700", SHARE_SANS, Math.min(0.9 * u, th * 0.07), cw0, 1);
+      var z2 = shareFit(ctx, [t.zone, t.sub].filter(Boolean).join(" - "), "600", SHARE_SANS, Math.min(1.2 * u, th * 0.09), cw0, 2, th * 0.22);
+      var t2 = shareFit(ctx, t.title, "800", SHARE_WIDE, Math.min(3.2 * u, th * 0.24), cw0, 3, th - pad * 2 - k2.h - z2.h - sg * 2);
+      var y2 = ty + Math.max(pad, (th - (k2.h + t2.h + z2.h + sg * 2)) / 2);
+      y2 = sharePut(ctx, k2, fx, y2, C.tangerine) + sg;
+      y2 = sharePut(ctx, t2, fx, y2, C.ink) + sg;
+      sharePut(ctx, z2, fx, y2, C.muted);
       ctx.fillStyle = C.rule; ctx.fillRect(fx + tw0 - u, ty + pad, 2, th - pad * 2);
       fx += tw0; area = (tw - stub) * 0.64 - 3 * u;
     }
-    var F = [["PASSENGER", t.who], ["FROM", t.zone], ["GATE", t.sub], ["DATE", t.date], ["FLIGHT", t.code],
-             [t.crew ? "CREW" : "TIME", t.crew ? t.crew.replace(/^with /, "") : t.time]];
-    var cols = port ? 2 : 3, rows = Math.ceil(F.length / cols), cw = area / cols, rowH = (th - pad * 2) / rows;
+    // the fields (each wraps to two lines if it must); the group gets a whole row of its own at the bottom
+    var F = [["PASSENGER", t.who], ["GUILD", t.guild], ["FROM", t.zone], ["GATE", t.sub], ["DATE", t.date],
+             ["FLIGHT", t.code], ["TIME", t.time]].filter(function (f) { return f[1]; });
+    var crew = t.crew ? t.crew.replace(/^with /, "") : "";
+    if (!port && crew) {                              // a wide ticket has no height to spare: the group is a cell (for TIME)
+      F = F.filter(function (f) { return f[0] !== "TIME"; }).concat([["CREW", crew]]);
+      crew = "";
+    }
+    var cols = port ? 2 : (F.length > 6 ? 4 : 3), rows = Math.ceil(F.length / cols), crewRows = crew ? 1.6 : 0;
+    var cw = area / cols, rowH = (th - pad * 2) / (rows + crewRows);
     var lab = Math.min(port ? 2.3 * u : 0.8 * u, rowH * 0.2), val = Math.min(port ? 4.4 * u : 1.45 * u, rowH * 0.36);
     for (i = 0; i < F.length; i++) {
       var cx = fx + (i % cols) * cw, cy = ty + pad + Math.floor(i / cols) * rowH + lab;
       shareText(ctx, F[i][0], cx, cy, "600", SHARE_SANS, lab, C.muted, "left", cw - 12);
-      shareText(ctx, F[i][1] || "-", cx, cy + val * 1.3, "700", SHARE_WIDE, val, C.ink, "left", cw - 12);
+      sharePut(ctx, shareFit(ctx, F[i][1], "700", SHARE_WIDE, val, cw - 12, 2, rowH - lab * 1.45), cx, cy + lab * 0.35, C.ink);
+    }
+    if (crew) {
+      var ry = ty + pad + rows * rowH + lab, rh = rowH * crewRows;
+      shareText(ctx, "CREW", fx, ry, "600", SHARE_SANS, lab, C.muted, "left", area - 12);
+      sharePut(ctx, shareFit(ctx, crew, "700", SHARE_WIDE, val * 0.8, area - 12, 3, rh - lab * 1.45), fx, ry + lab * 0.35, C.ink);
     }
     var sx = tx + tw - stub + stub * 0.12, sw = stub * 0.76;
     ctx.fillStyle = C.ink;
@@ -1009,34 +1077,49 @@ var SHARE_DRAW = {
     ctx.fillStyle = "rgba(4,4,8,.55)"; ctx.fillRect(0, 0, W, H);
     var p = sharePlace(W, H, img, port ? 0 : 7 * u, port ? 0.4 : 0.14, port ? 0.42 * H : 0.2 * H);
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 40; ctx.drawImage(img, p.x, p.y, p.w, p.h); ctx.restore();
-    var line2 = [t.who, t.level ? "level " + t.level : "", t.date, t.crew].filter(Boolean).join(" · ");
+    // you on one line; the group a block of its own under it (19 names in a raid need the room)
+    var line2 = [shareYou(t), t.level ? "level " + t.level : "", t.date].filter(Boolean).join(" · "), crew = t.crew;
     var where = [t.zone, t.sub].filter(Boolean).join(" · ");
+    var markY = H - (port ? 3.4 * u : 1.2 * u), markS = port ? 3 * u : 0.9 * u;
     if (port) {
-      var hx = 6 * u, band = p.y, below = H - (p.y + p.h);
-      shareText(ctx, t.kind, hx, band * 0.42, "700", SHARE_SANS, Math.min(3.4 * u, band * 0.1), "rgba(255,255,255,.75)", "left", W - hx * 2);
-      shareText(ctx, t.title, hx, band * 0.8, "800", SHARE_SANS, Math.min(10 * u, band * 0.3), "#fff", "left", W - hx * 2);
-      var by = p.y + p.h + Math.min(10 * u, below * 0.3);
-      shareText(ctx, where, hx, by, "600", SHARE_SANS, Math.min(4.6 * u, below * 0.12), "#fff", "left", W - hx * 2);
-      shareText(ctx, line2, hx, by + Math.min(7 * u, below * 0.18), "400", SHARE_SANS, Math.min(3.6 * u, below * 0.1), "rgba(255,255,255,.8)", "left", W - hx * 2);
+      var hx = 6 * u, mw = W - hx * 2, band = p.y, below = H - (p.y + p.h), pd = Math.min(5 * u, band * 0.12), g = 1.4 * u;
+      var kf = shareFit(ctx, t.kind, "700", SHARE_SANS, Math.min(3.4 * u, band * 0.1), mw, 1);
+      var tf = shareFit(ctx, t.title, "800", SHARE_SANS, Math.min(10 * u, band * 0.3), mw, 3, band - pd * 2 - kf.h - g);
+      var top = Math.max(pd, band - pd - (kf.h + g + tf.h));      // sat just above the picture
+      sharePut(ctx, tf, hx, sharePut(ctx, kf, hx, top, "rgba(255,255,255,.75)") + g, "#fff");
+      var by = p.y + p.h + Math.min(6 * u, below * 0.1), room = markY - markS * 1.1 - by;
+      var wf = shareFit(ctx, where, "600", SHARE_SANS, Math.min(4.6 * u, below * 0.12), mw, 2, room * 0.4);
+      var lf = shareFit(ctx, line2, "400", SHARE_SANS, Math.min(3.6 * u, below * 0.1), mw, 2, (room - wf.h - g) * 0.4);
+      var cy = sharePut(ctx, lf, hx, sharePut(ctx, wf, hx, by, "#fff") + g, "rgba(255,255,255,.8)") + g * 0.6;
+      if (crew) sharePut(ctx, shareFit(ctx, crew, "400", SHARE_SANS, Math.min(3.2 * u, below * 0.09), mw, 8, room - (cy - by)),
+                         hx, cy, "rgba(255,255,255,.7)");
     } else {
-      var lx = p.x, wy = p.y + p.h + 4.4 * u;          // title left, where and who right, both inside the picture's width
-      shareText(ctx, t.kind, lx, wy - 1.4 * u, "700", SHARE_SANS, 1 * u, "rgba(255,255,255,.75)", "left", p.w * 0.5);
-      shareText(ctx, t.title, lx, wy + 2.6 * u, "800", SHARE_SANS, 3.4 * u, "#fff", "left", p.w * 0.52);
-      shareText(ctx, where, lx + p.w, wy + 0.4 * u, "600", SHARE_SANS, 1.5 * u, "#fff", "right", p.w * 0.44);
-      shareText(ctx, line2, lx + p.w, wy + 2.6 * u, "400", SHARE_SANS, 1.2 * u, "rgba(255,255,255,.8)", "right", p.w * 0.44);
+      var lx = p.x, top2 = p.y + p.h + 1.2 * u, room2 = H - top2 - 0.8 * u, roomR = markY - markS * 1.1 - top2, g2 = 0.4 * u;
+      var k3 = shareFit(ctx, t.kind, "700", SHARE_SANS, 1 * u, p.w * 0.5, 1);   // title left, where and who right
+      var t3 = shareFit(ctx, t.title, "800", SHARE_SANS, 3.4 * u, p.w * 0.52, 2, room2 - k3.h - g2);
+      sharePut(ctx, t3, lx, sharePut(ctx, k3, lx, top2, "rgba(255,255,255,.75)") + g2, "#fff");
+      var w3 = shareFit(ctx, where, "600", SHARE_SANS, 1.5 * u, p.w * 0.44, 2, roomR * 0.45);
+      var l3 = shareFit(ctx, line2, "400", SHARE_SANS, 1.2 * u, p.w * 0.44, 2, (roomR - w3.h - g2) * 0.45);
+      var c3 = sharePut(ctx, l3, lx + p.w, sharePut(ctx, w3, lx + p.w, top2, "#fff", "right") + g2, "rgba(255,255,255,.8)", "right");
+      if (crew) sharePut(ctx, shareFit(ctx, crew, "400", SHARE_SANS, 1.1 * u, p.w * 0.44, 4, roomR - (c3 - top2) - g2),
+                         lx + p.w, c3 + g2, "rgba(255,255,255,.7)", "right");
     }
-    shareText(ctx, "BiS> Memories", W - (port ? 6 * u : 1.6 * u), H - (port ? 3.4 * u : 1.2 * u), "700", SHARE_SANS, port ? 3 * u : 0.9 * u, "rgba(255,255,255,.7)", "right");
+    shareText(ctx, "BiS> Memories", W - (port ? 6 * u : 1.6 * u), markY, "700", SHARE_SANS, markS, "rgba(255,255,255,.7)", "right");
     return p;
   }
 };
 
 var SHARE_KEY = "bism-share-pick-1";
-var sharePick = { look: "pass", size: "feed" };
+var sharePick = { look: "pass", size: "feed", show: { guild: true, level: true, date: true, group: true } };
+// SHOW (12 Dec 2026, Arn: "should have more options"): each line of the card on or off, kept with the look and size
+var SHARE_SHOW = [{ key: "guild", label: "GUILD" }, { key: "level", label: "LEVEL" }, { key: "date", label: "DATE" },
+  { key: "group", label: "GROUP" }];
 var shareShot = null, shareImg = null, shareNames = false;
 try {
   var keptPick = JSON.parse(localStorage.getItem(SHARE_KEY) || "null");
   if (keptPick && SHARE_DRAW[keptPick.look]) sharePick.look = keptPick.look;
   if (keptPick && SHARE_SIZES.some(function (z) { return z.key === keptPick.size; })) sharePick.size = keptPick.size;
+  if (keptPick && keptPick.show) SHARE_SHOW.forEach(function (o) { if (keptPick.show[o.key] === false) sharePick.show[o.key] = false; });
 } catch (err) {}
 function shareSize() { return SHARE_SIZES.filter(function (z) { return z.key === sharePick.size; })[0] || SHARE_SIZES[0]; }
 function shareSay(html) { document.getElementById("sharesay").innerHTML = html || ""; }
@@ -1044,7 +1127,7 @@ function shareDraw() {
   if (!shareShot || !shareImg) return;
   var cv = document.getElementById("sharecv"), z = shareSize();
   cv.width = z.w; cv.height = z.h;
-  SHARE_DRAW[sharePick.look](cv.getContext("2d"), z.w, z.h, shareImg, shareWords(shareShot, shareNames));
+  SHARE_DRAW[sharePick.look](cv.getContext("2d"), z.w, z.h, shareImg, shareWords(shareShot, shareNames, sharePick.show));
 }
 function shareRows() {
   [["sharelooks", SHARE_LOOKS, "look"], ["sharesizes", SHARE_SIZES, "size"]].forEach(function (r) {
@@ -1065,6 +1148,24 @@ function shareRows() {
       box.appendChild(b);
     });
   });
+  var row = document.getElementById("shareshow");
+  row.innerHTML = "";
+  SHARE_SHOW.forEach(function (o) {
+    var b = document.createElement("button"), on = sharePick.show[o.key] !== false;
+    b.type = "button";
+    b.className = "sbtn alt" + (on ? " on" : "");
+    b.setAttribute("aria-pressed", String(on));
+    b.textContent = o.label;
+    b.onclick = function () {
+      sharePick.show[o.key] = !on;
+      try { localStorage.setItem(SHARE_KEY, JSON.stringify(sharePick)); } catch (err) {}
+      shareRows(); shareDraw(); shareSay("");
+    };
+    row.appendChild(b);
+  });
+  // the names box only means something while the group is on the card
+  var w = shareShot && shareShot.note && shareShot.note.with;
+  document.getElementById("sharenameslab").style.display = w && w.length && sharePick.show.group !== false ? "" : "none";
 }
 function shareLoad(s, then) {
   var img = new Image();
