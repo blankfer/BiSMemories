@@ -127,6 +127,10 @@ Read ../_bisdev/CLAUDE.md first.
   on paper); shrinks to 60% / 17 px, then the fewest dropped for "+N more" (`shareTeamLay`). The clean look gives the
   team its room first (`shareTeamNeed`); the wide pass gives it a column, the tall pass a taller ticket for a raid.
   `dev/album-test.js` (node, by hand) lays out 72 cards and keeps every word on the card, off the picture, apart.
+- `Core/Studio.lua` (`ns.Studio`, 12 Dec 2026): THE STUDIO'S SHOT LIST for BiS Studio (private addon in
+  `_bisdev/studio`, contract in its README) through `BiSMemoriesAPI.StudioShots()` (API version 5): `journal-boss`,
+  `journal-death`, `lounge`. A stage shows a pretend raid night (`ST.Night`) by swapping `J.Entries` - never the log, so
+  a real memory mid-run is kept; `ST.Clear` puts it back, shuts the windows, forgets the pick.
 - `UI/Options.lua` (`ns.CFG`): BiSTheme's options window in two columns, the minimap button (kit standard, Minimap
   minor 5: left = journal, right = `CFG.Toggle`, our own options window - right-click again closes it, never the
   game's options) and the BiS> Memories page in the game's options (`CFG.RegisterPage`, at PLAYER_LOGIN). Since 8 Nov

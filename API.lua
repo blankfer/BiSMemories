@@ -98,13 +98,20 @@
 --   BiSMemoriesAPI.UnregisterCallback(owner, event)
 --       -> true, or nil, "not registered".
 --
+-- THE STUDIO (since version 5, 12 Dec 2026 - Core/Studio.lua; the contract is _bisdev/studio/README.md):
+--   BiSMemoriesAPI.StudioShots()
+--       -> a list of { id, title, caption, files, wait, Stage, Clear } - the windows BiS Studio (a private addon,
+--          never published) pictures for the gallery. Stage() sets a window up with a PRETEND raid night (shown,
+--          never saved) and answers the frame to crop to, or nil and why; Clear() puts everything back. Or nil,
+--          "not ready".
+--
 -- EVENTS (since version 1)
 --   "BiSMemories_Taken"  fn(event, memory) - the shutter fired, on any trigger or a TakeMemory (since version 4 a
 --                        share card's too, reason "share"). memory is a copy, file included. Each callback is pcalled.
 --------------------------------------------------------------------------------
 local _, ns = ...
 
-local API = { major = 1, version = 4 }
+local API = { major = 1, version = 5 }
 BiSMemoriesAPI = API
 
 local EVENTS = { BiSMemories_Taken = true }
@@ -308,6 +315,12 @@ function API.ShareMemory(owner, index)
   if not ok then return nil, "failed" end
   if not note then return nil, refused or "failed" end
   return true, copy(note)
+end
+
+function API.StudioShots()
+  if not Camera() then return nil, "not ready" end
+  if not (ns.Studio and ns.Studio.Shots) then return nil, "not ready" end
+  return ns.Studio.Shots()
 end
 
 function API.RegisterCallback(owner, event, fn)
