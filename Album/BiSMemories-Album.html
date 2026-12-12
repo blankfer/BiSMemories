@@ -501,13 +501,21 @@ function entryAround(text, idx) {
 }
 
 // who was there: ["with"] = { "Chain Healz", "Neg Crotic", } - the names, in order
-// a list kept beside `with`, place for place: ["withClass"] = { "DRUID", false, ... } - a string or false each. Both ways the
-// game writes it (one per line with a comma; the character copy's one line). No such list: null.
+// a list kept beside `with`, place for place: a string or false each. Both ways the game writes it: the account file
+// ["withClass"] = {\n"DRUID",\nfalse,\n} and a character's copy (after copyText) ["withClass"]={[1]="DRUID",[2]=false,}
+// - numbered, and a gap (nil) simply missing: [1]="DRUID",[3]="MAGE" (Arn's card, 12 Dec: every class a "?" until this).
+// A number puts the word in its place; a gap is false. No such list: null.
 function listOf(block, key) {
   var m = new RegExp('\\["' + key + '"\\]\\s*=\\s*\\{([^}]*)\\}').exec(block);
   if (!m) return null;
-  return m[1].split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x !== ""; })
-    .map(function (x) { var q = /^"(.*)"$/.exec(x); return q ? q[1] : false; });
+  var out = [], next = 0;
+  m[1].split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x !== ""; }).forEach(function (x) {
+    var k = /^\[(\d+)\]\s*=\s*([\s\S]*)$/.exec(x), at = k ? +k[1] - 1 : next, v = k ? k[2].trim() : x, q = /^"(.*)"$/.exec(v);
+    while (out.length < at) out.push(false);
+    out[at] = q ? q[1] : false;
+    next = at + 1;
+  });
+  return out;
 }
 function withOf(block) {
   var m = /\["with"\]\s*=\s*\{([^}]*)\}/.exec(block);
