@@ -1817,6 +1817,7 @@ end
     local keepRC, druid = _G.RAID_CLASS_COLORS, {}
     for k, v in pairs(mine) do druid[k] = v end
     druid.class = "DRUID"
+    druid.at = 0          -- J.BRAG[1]: 100% - OWNED. Pinned: mine.at is the clock, and a 75% or 12% brag keeps the word white
     _G.RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.49, b = 0.04 } }
     J.Plates(druid, f.post)
     local fc = pl.you.fill._color
