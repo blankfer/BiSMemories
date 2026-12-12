@@ -383,7 +383,7 @@ function ns.Slash(input)
     ns.Print("the album page: " .. ns.J.AlbumPath())
     if not ns.J.AlbumPathWhole() then
       ns.Print("that is inside your WoW version folder. Paste it whole with:")
-      ns.Print([[  /bism wow C:\Program Files (x86)\World of Warcraft\_classic_beta_]])
+      ns.Print([[  /bism wow C:\Program Files (x86)\World of Warcraft\_forever_]])
       ns.Print("(whatever yours is called - it is the folder with Interface and WTF in it)")
     end
     ns.J.Show()
