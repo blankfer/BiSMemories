@@ -97,6 +97,18 @@ Read ../_bisdev/CLAUDE.md first.
   chosen); colours are the journal's J.GLASS, system fonts only (offline). A "share" note with a crop (`cropOf`) is drawn as its ticket cut out with a canvas
   (`shareFigure`, `cutInto`), SAVE IMAGE (`saveCard`, toDataURL + download) and COPY (`copyCard`, ClipboardItem, shown
   only where it exists); a picture opened by relative path cannot be handed over (canvas taint) - `pickCard` asks for it.
+  EVERY ACCOUNT (11 Dec 2026): Forever gives two account folders; `readNotesFiles` / `mergeNotes` / `copiesNewestFirst`
+  join every account's notes, so alts show and the WHOSE picker (`people`) appears. MISSING CAPTIONS (11 Dec 2026):
+  every character's copy is read too, newest first after the account files (`copyText` unwraps one) - an old copy holds
+  notes the account's file has let go; and a picture with no note takes one named 1-3 s before it (`noteFor`,
+  `stemAt`: the client writes the file a second after `shotStem` named it). The log holds `keep` = 1000 since (was
+  250; `ns.KeepMore`, stamp `keep1000`). PrintScreen pictures have no note; THE SNAPSHOT KEY does (`M.Snapshot`, kind
+  manual, detail "manual snapshot"; `Bindings.xml` in BiS>Keybinds; the journal's `f.snap` key; `M.SnapKey`). THE SHARE PICTURE (11 Dec 2026, Arn
+  picked looks A + C of three sketches): the lightbox's SHARE opens `#sharebox` - the whole screenshot, never cut, at a
+  feed size (`SHARE_SIZES` 4:5 / 1:1 / 16:9 / 9:16), its bands the card (`SHARE_DRAW.pass` boarding pass, `.clean` the
+  picture blurred behind white type); `sharePlace` shrinks a 16:9 shot so the card keeps `need`; `shareWords` (names
+  hidden unless ticked), `shareText` (shrinks to 60% / 12 px, then "..."). Look + size kept in localStorage.
+  `dev/album-test.js` (node, by hand) lays out 72 cards and keeps every word on the card, off the picture, apart.
 - `UI/Options.lua` (`ns.CFG`): BiSTheme's options window in two columns, the minimap button (kit standard, Minimap
   minor 5: left = journal, right = `CFG.Toggle`, our own options window - right-click again closes it, never the
   game's options) and the BiS> Memories page in the game's options (`CFG.RegisterPage`, at PLAYER_LOGIN). Since 8 Nov

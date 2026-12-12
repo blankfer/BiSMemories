@@ -11,7 +11,7 @@ function grab(name) {
   const end = all.indexOf("\n}", at);
   return all.slice(at, end + 2);
 }
-const names = ["readNotes", "entryAround", "withOf", "cropOf", "accountOf", "mergeNotes", "newestPerAccount", "kindOf"];
+const names = ["readNotes", "entryAround", "withOf", "cropOf", "accountOf", "mergeNotes", "copiesNewestFirst", "kindOf"];
 const ctx = { IMAGE: /\.(jpe?g|png|tga)$/i };
 vm.createContext(ctx);
 vm.runInContext(names.map(grab).join("\n"), ctx);
@@ -22,11 +22,27 @@ ok(ctx.accountOf("WTF\\Account\\MYACCOUNT\\SavedVariables\\BiSMemories.lua") ===
 ok(ctx.accountOf("x.lua") === "", "no account");
 const m = ctx.mergeNotes([{ a: 1, b: "new" }, { b: "old", c: 3 }]);
 ok(m.a === 1 && m.b === "new" && m.c === 3, "merge: union, the newer wins");
-const n = ctx.newestPerAccount([
+const n = ctx.copiesNewestFirst([
   { path: "WTF/Account/A/91/x/SavedVariables/BiSMemories.lua", text: '["stamp"]=100' },
   { path: "WTF/Account/A/91/y/SavedVariables/BiSMemories.lua", text: '["stamp"]=300' },
   { path: "WTF/Account/B/91/z/SavedVariables/BiSMemories.lua", text: '["stamp"]=200' }]);
-ok(n.length === 2 && n[0].account === "A" && n[0].at === 300 && n[1].account === "B", "newest per account, newest first");
+ok(n.length === 3 && n[0].at === 300 && n[1].at === 200 && n[2].at === 100 && n[0].account === "A", "every copy, newest first");
+
+// ONE SECOND LATE + OLD COPIES (Arn, 11 Dec 2026: "some memories dont have notes")
+const lctx = {};
+vm.createContext(lctx);
+vm.runInContext("var notes = {};" + ["stamp", "pad2", "stemAt", "noteFor", "stemsOf", "copyText"].map(grab).join("\n"), lctx);
+ok(lctx.stemAt(lctx.stamp("WoWScrnShot_123126_235959")) === "WoWScrnShot_123126_235959", "stemAt is stamp backwards");
+vm.runInContext('notes = { WoWScrnShot_121126_204258: { reason: "boss" }, WoWScrnShot_121126_100000: { reason: "levelup" }, WoWScrnShot_121126_120000: { reason: "own" } };', lctx);
+ok(lctx.noteFor("WoWScrnShot_121126_204259", {}).reason === "boss", "a picture one second late takes its note");
+ok(lctx.noteFor("WoWScrnShot_121126_100003", {}).reason === "levelup", "three seconds late too");
+ok(lctx.noteFor("WoWScrnShot_121126_100004", {}) === null, "four is too far");
+ok(lctx.noteFor("WoWScrnShot_121126_100001", { WoWScrnShot_121126_100000: true }) === null, "never a note whose own picture is there");
+ok(lctx.noteFor("WoWScrnShot_121126_120000", {}).reason === "own", "its own note first");
+ok(lctx.noteFor("WoWScrnShot_121126_120001", {}).reason === "own" && lctx.noteFor("x.jpg", {}) === null, "and a name with no time has none");
+ok(lctx.noteFor("WoWScrnShot_010127_000000", {}) === null, "a new year's first second asks last year's last ones, finds none");
+ok(lctx.copyText('BiSMemoriesCharDB = "{[\\"log\\"]={[1]={[\\"file\\"]=\\"WoWScrnShot_x\\"}}}"\n') === '{["log"]={[1]={["file"]="WoWScrnShot_x"}}}', "a character's copy unwrapped");
+ok(lctx.copyText("") === "", "an empty copy is empty");
 // the real saves, on a machine that has them (argv[3] = a game's WTF/Account folder; skipped without it)
 const W = process.argv[3];
 if (W && fs.existsSync(W)) {
@@ -37,6 +53,21 @@ if (W && fs.existsSync(W)) {
     new Set(Object.values(n).map(x => x.char)).size, "characters"));
   console.log("joined:", Object.keys(joined).length, "notes,", new Set(Object.values(joined).map(x => x.char)).size, "characters");
   ok(Object.keys(joined).length === new Set(each.flatMap(n => Object.keys(n))).size, "joined = every picture of every account");
+  // the old character copies hold captions the account files let go (the 250 cap); one second late finds the rest
+  const copies = [];
+  fs.readdirSync(W).forEach(a => { const r = W + "/" + a + "/91"; if (fs.existsSync(r)) fs.readdirSync(r).forEach(c => {
+    const q = r + "/" + c + "/SavedVariables/BiSMemories.lua"; if (fs.existsSync(q)) copies.push({ mtime: fs.statSync(q).mtimeMs, text: fs.readFileSync(q, "utf8") }); }); });
+  copies.sort((x, y) => y.mtime - x.mtime);
+  const full = ctx.mergeNotes(each.concat(copies.map(c => ctx.readNotes(lctx.copyText(c.text)))));
+  const shots = fs.existsSync(W + "/../../Screenshots") ? fs.readdirSync(W + "/../../Screenshots").filter(f => ctx.IMAGE.test(f)) : [];
+  if (shots.length) {
+    vm.runInContext("notes = " + JSON.stringify(full) + ";", lctx);
+    const have = lctx.stemsOf(shots), stems = shots.map(f => f.replace(/\.[a-z]+$/i, ""));
+    const before = stems.filter(s => joined[s]).length, after = stems.filter(s => lctx.noteFor(s, have)).length;
+    const orphan = Object.keys(full).filter(k => !have[k] && !stems.some(s => lctx.noteFor(s, have) === full[k]));
+    console.log("pictures:", shots.length, "| with a note before:", before, "| now:", after, "| notes with no picture:", orphan.length);
+    ok(after > before, "the old copies and one-second-late notes caption more pictures");
+  }
 }
 // readNotesFiles: every file read, joined, captions on the pictures already loaded
 const rctx = { shots: [{ name: "a.jpg" }, { name: "z.jpg" }], keptFrom: null, remembered: null, rendered: 0,
@@ -44,12 +75,129 @@ const rctx = { shots: [{ name: "a.jpg" }, { name: "z.jpg" }], keptFrom: null, re
   remember: n => { rctx.remembered = n; }, render: () => { rctx.rendered++; },
   FileReader: function () { const r = this; r.readAsText = f => { r.result = f.text; r.onload(); }; } };
 vm.createContext(rctx);
-vm.runInContext("var notes; " + grab("readNotesFiles"), rctx);
+vm.runInContext("var notes; " + ["readNotesFiles", "stamp", "pad2", "stemAt", "noteFor", "stemsOf", "copyText"].map(grab).join("\n"), rctx);
 let called = 0;
 rctx.readNotesFiles([{ text: '{ ["file"] = "a.jpg", ["char"] = "Main-", }' }, { text: '{ ["file"] = "z.jpg", ["char"] = "Alt-", }' }], () => { called++; });
 ok(called === 1, "readNotesFiles: then, once");
 ok(rctx.shots[0].note && rctx.shots[0].note.char === "Main-" && rctx.shots[1].note && rctx.shots[1].note.char === "Alt-",
    "both accounts' captions on the pictures");
 ok(rctx.remembered && rctx.remembered["z"] && rctx.keptFrom === "folder", "and kept for next time");
+// a character's copy fills a caption the account file let go; the account file wins where both have one
+rctx.shots = [{ name: "WoWScrnShot_121126_204259.jpg" }, { name: "WoWScrnShot_120126_100000.jpg" }];
+rctx.readNotesFiles([{ text: '{ ["file"] = "WoWScrnShot_120126_100000", ["char"] = "Main-", }' }], null,
+  [{ lastModified: 1, text: 'BiSMemoriesCharDB = "{[\\"file\\"]=\\"WoWScrnShot_121126_204258\\",[\\"char\\"]=\\"Alt-\\"},{[\\"file\\"]=\\"WoWScrnShot_120126_100000\\",[\\"char\\"]=\\"Old-\\"}"' }]);
+ok(rctx.shots[0].note && rctx.shots[0].note.char === "Alt-", "a copy's caption, one second late, lands");
+ok(rctx.shots[1].note && rctx.shots[1].note.char === "Main-", "the account file beats an old copy");
+
+// THE SHARE PICTURE (11 Dec 2026): the words a note gives the card, and the layout - every word on the card, off the
+// picture, clear of every other word, big enough to read - for both looks, every size, three monitor shapes
+function between(from, to) { const a = all.indexOf(from), b = all.indexOf(to, a); if (a < 0 || b < 0) throw new Error("no " + from); return all.slice(a, b); }
+const sctx = {};
+vm.createContext(sctx);
+let words = 0;
+const fakeCtx = () => {
+  const c = { font: "", textAlign: "left", calls: [], fillStyle: "", strokeStyle: "", lineWidth: 1, shadowColor: "", shadowBlur: 0,
+    imageSmoothingEnabled: true, imageSmoothingQuality: "low",
+    measureText(t) { return { width: String(t).length * parseFloat(/(\d+)px/.exec(c.font)[1]) * 0.56 }; },
+    fillText(t, x, y) { c.calls.push({ t: String(t), x, y, size: parseFloat(/(\d+)px/.exec(c.font)[1]), align: c.textAlign }); },
+    fillRect() {}, strokeRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, fill() {}, arc() {},
+    save() {}, restore() {} };
+  return c;
+};
+sctx.document = { createElement: () => ({ width: 0, height: 0, getContext: fakeCtx }) };
+vm.runInContext([grab("pretty"), grab("esc"), grab("pad2"), between("var WORDS", "function word("), grab("word"),
+  between("var SHARE_SIZES", "var SHARE_KEY")].join("\n"), sctx);
+const at = new Date(2026, 11, 6, 10, 26);
+const lvl = sctx.shareWords({ at, note: { reason: "levelup", detail: "level 2", zone: "Zephras Isle - Thendal Grove", level: "2", char: "Innervate-", with: [] } }, false);
+ok(lvl.title === "Level 2" && lvl.kind === "LEVEL UP" && lvl.zone === "Zephras Isle" && lvl.sub === "Thendal Grove" &&
+   lvl.who === "Innervate" && lvl.date === "6 DEC 2026" && lvl.time === "10:26" && lvl.code === "LVL 2" && lvl.crew === "",
+   "share words: a level up", JSON.stringify(lvl));
+const bossNote = { reason: "boss", detail: "first kill: Houndmaster Grebmar", zone: "Blackrock Depths - Halls of the Law", level: "52",
+  char: "Chainheal-CAMWOW US1 Realm 2 PvP", with: ["Obeo Blooz", "Exus Vekrah", "Gay Pink", "Binge Worthy"] };
+const hid = sctx.shareWords({ at, note: bossNote }, false), shown = sctx.shareWords({ at, note: bossNote }, true);
+ok(hid.crew === "with 4 friends" && hid.who === "Chainheal", "names hidden by default: a count, and your own name without the realm");
+ok(shown.crew.indexOf("Obeo Blooz") > 0, "ticked: the names");
+ok(!JSON.stringify(hid).includes("Obeo"), "hidden means nowhere on the card");
+const loot = sctx.shareWords({ at, note: { reason: "loot", detail: "|cffa335ee|Hitem:32577:::::70:::::|h[Living Earth Bindings]|h|r", zone: "Karazhan" } }, false);
+ok(loot.title === "Living Earth Bindings" && loot.sub === "", "an item link is its name; a zone with no sub-zone", loot.title);
+ok(sctx.shareWords({ name: "x.jpg" }, false).title === "A memory", "a picture with no note still makes a card");
+const LONG = { at, note: Object.assign({}, bossNote, { detail: "first kill: Lord Victor Nefarius and the whole of Blackwing Lair's last hall",
+  zone: "Hyjal Summit - The Throne of Archimonde, the World Tree's Last Stand", char: "Chainhealmasterultra-" }) };
+const SHOTS = [["21:9", 3440, 1440], ["16:9", 1920, 1080], ["32:9", 5120, 1440]];
+const NOTES = [["level up", { at, note: { reason: "levelup", detail: "level 2", zone: "Zephras Isle - Thendal Grove", level: "2", char: "Innervate-" } }],
+  ["boss + crew", { at, note: bossNote }], ["long words", LONG]];
+const hit = (a, b) => a.x1 < b.x2 - 1 && b.x1 < a.x2 - 1 && a.y1 < b.y2 - 1 && b.y1 < a.y2 - 1;
+let layouts = 0;
+for (const look of Object.keys(sctx.SHARE_DRAW)) for (const z of sctx.SHARE_SIZES) for (const [shape, iw, ih] of SHOTS) for (const [what, s] of NOTES) {
+  const c = fakeCtx(), name = look + " " + z.key + " " + shape + " " + what;
+  const p = sctx.SHARE_DRAW[look](c, z.w, z.h, { naturalWidth: iw, naturalHeight: ih }, sctx.shareWords(s, what !== "boss + crew"));
+  layouts++;
+  ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= z.w + 0.5 && p.y + p.h <= z.h + 0.5, name + ": the picture on the card");
+  ok(Math.abs(p.w / p.h - iw / ih) < 0.01, name + ": the picture whole, never stretched or cut");
+  const boxes = c.calls.map(k => {
+    const w = k.t.length * k.size * 0.56, x1 = k.align === "right" ? k.x - w : k.align === "center" ? k.x - w / 2 : k.x;
+    return { t: k.t, size: k.size, x1, x2: x1 + w, y1: k.y - k.size * 0.8, y2: k.y + k.size * 0.22 };
+  });
+  words += boxes.length;
+  const pic = { x1: p.x - 6, x2: p.x + p.w + 6, y1: p.y - 6, y2: p.y + p.h + 6 };
+  boxes.forEach(b => {
+    ok(b.x1 >= -1 && b.x2 <= z.w + 1 && b.y1 >= -1 && b.y2 <= z.h + 1, name + ": '" + b.t + "' on the card");
+    ok(!hit(b, pic), name + ": '" + b.t + "' off the picture");
+    ok(b.size >= z.w / 160, name + ": '" + b.t + "' big enough to read (" + b.size + "px)");
+  });
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++)
+    ok(!hit(boxes[i], boxes[j]), name + ": '" + boxes[i].t + "' clear of '" + boxes[j].t + "'");
+}
+console.log("share picture: " + layouts + " layouts, " + words + " words placed");
+
+// A CANVAS ONCE "NOT YOURS" STAYS SO (Arn, 11 Dec 2026: "it just made me click the screnshot" - and nothing saved).
+// The browser's rule, as it really behaves: drawing a picture the page opened by itself marks the canvas FOR GOOD;
+// resizing or redrawing does not clear it; reading it (getImageData / toDataURL) then throws. A picked file is a blob.
+(function () {
+  function Canvas(id) { this.id = id; this.marked = false; this.parentNode = null; }
+  Canvas.prototype.getContext = function () { const cv = this; return {
+    drawImage: img => { if (!String(img.src).startsWith("blob:")) cv.marked = true; },
+    getImageData: () => { if (cv.marked) throw new Error("SecurityError"); return {}; } }; };
+  Canvas.prototype.toDataURL = function () { if (this.marked) throw new Error("SecurityError"); return "data:image/jpeg;x"; };
+  Canvas.prototype.toBlob = function (fn) { fn(this.marked ? null : {}); };
+  Canvas.prototype.cloneNode = function () { return new Canvas(this.id); };
+  Canvas.prototype.querySelector = function () { return null; };
+  const els = {}, downloads = [], said = [];
+  const parent = { replaceChild: (nu, old) => { els[old.id] = nu; nu.parentNode = parent; } };
+  els.sharecv = new Canvas("sharecv"); els.sharecv.parentNode = parent;
+  els.sharesave = {}; els.sharecopy = {};
+  const dctx = {
+    document: {
+      getElementById: id => els[id],
+      createElement: t => t === "input" ? { click() { this.files = [{}]; this.onchange(); } }
+        : { click() { downloads.push(this.download); }, remove() {} },
+      body: { appendChild() {} } },
+    Image: function () { const im = this; Object.defineProperty(im, "src", { set(v) { im._src = v; im.onload(); }, get() { return im._src; } }); },
+    URL: { createObjectURL: () => "blob:picked" },
+    SHARE_DRAW: { pass: (c, w, h, img) => c.drawImage(img) }, sharePick: { look: "pass" },
+    shareSize: () => ({ w: 10, h: 10 }), shareWords: () => ({}), shareFileName: () => "card.jpg",
+    esc: t => t, shareSay: t => said.push(t), shareNames: false, shareImg: null,
+    navigator: { clipboard: { write: () => Promise.resolve() } }, ClipboardItem: function () {},
+  };
+  vm.createContext(dctx);
+  vm.runInContext(["handedOver", "freshCanvas", "shareLoad", "shareDraw", "shareHandOver"].map(grab).join("\n") + "\n" +
+    between('document.getElementById("sharesave").onclick', 'document.getElementById("x").onclick'), dctx);
+  // the page opened the picture by itself: it shows, but marks the canvas
+  dctx.shareShot = { name: "WoWScrnShot_120626_102629.jpg", url: "../../../Screenshots/WoWScrnShot_120626_102629.jpg" };
+  vm.runInContext("shareShot = this.shareShot; shareLoad(shareShot, shareDraw);", dctx);
+  ok(els.sharecv.marked, "a picture the page opened by itself marks the canvas (the browser's rule)");
+  els.sharesave.onclick();
+  ok(downloads.length === 1 && downloads[0] === "card.jpg", "SAVE IMAGE after the pick: the picture IS saved", JSON.stringify(downloads));
+  ok(said.some(t => /saved/.test(t)), "and it says so", said.join(" | "));
+  ok(!els.sharecv.marked, "the canvas on the page now is a fresh one");
+  els.sharesave.onclick();
+  ok(downloads.length === 2, "a second SAVE needs no second pick");
+  // COPY after a pick: the click was used up by the pick, so it asks for one more press
+  const pickedFirst = new Canvas("sharecv"); pickedFirst.parentNode = parent; pickedFirst.marked = true; els.sharecv = pickedFirst;
+  dctx.shareShot.cutUrl = null;
+  said.length = 0;
+  els.sharecopy.onclick();
+  ok(said.some(t => /press <b>COPY<\/b> again/.test(t)), "COPY after a pick: press COPY again", said.join(" | "));
+})();
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

@@ -17,6 +17,8 @@ local ALLOWED = {
     BiSMemoriesJournal = true, BiSMemoriesOptions = true, BiSMinimapBiSMemories = true,
     -- 8 Nov 2026: the Clipper Lounge, the full screen (named: Escape closes it)
     BiSMemoriesLounge = true,
+    -- 11 Dec 2026: the snapshot key (Bindings.xml calls the function; the game reads the two names)
+    BiSMemories_Snapshot = true, BINDING_HEADER_BISMEMORIES = true, BINDING_NAME_BISMEMORIES_SNAPSHOT = true,
     -- 8 Nov 2026: the share card (named: Escape puts it away)
     BiSMemoriesShare = true,
     -- the third-party map libs (Libs/THIRD-PARTY.txt): LibStub's one global, the pins' show flags
@@ -451,7 +453,31 @@ end
 H.eq(#M.Log(), 3, "the log is capped")
 H.eq(M.Log()[1].detail, "note 5", "newest first")
 H.ok(rawequal(M.Log(), _G.BiSMemoriesDB.log), "and lives in SavedVariables, so it survives a logout")
-_G.BiSMemoriesDB.keep = 250
+_G.BiSMemoriesDB.keep = 1000
+
+-- MORE NOTES (Arn, 11 Dec 2026: "why do we have a limit on notes wont they fill up when they have a lot of
+-- characters?"): one notebook per account; 250 filled in five weeks. Old 250 -> 1000 once; a player's own number stays.
+do
+  local was = _G.BiSMemoriesDB
+  H.eq(NS.KEEP, 1000, "the notebook holds 1000 notes now")
+  _G.BiSMemoriesDB = { keep = 250 }
+  H.ok(NS.KeepMore() == true and _G.BiSMemoriesDB.keep == 1000, "a save on the old 250 gets 1000")
+  _G.BiSMemoriesDB.keep = 250
+  H.ok(NS.KeepMore() == false and _G.BiSMemoriesDB.keep == 250, "once: a later 250 is the player's own and stays")
+  _G.BiSMemoriesDB = { keep = 500 }
+  NS.KeepMore()
+  H.eq(_G.BiSMemoriesDB.keep, 500, "a number the player chose is never touched")
+  _G.BiSMemoriesDB = {}
+  NS.KeepMore()
+  H.eq(_G.BiSMemoriesDB.keep, 1000, "a new save gets 1000")
+  _G.BiSMemoriesDB = was
+  local n0, clock0 = #M.Log(), clock
+  for i = 1, 260 - n0 do clock = clock + 100 M.Shoot("manual", "fill " .. i) end
+  H.eq(#M.Log(), 260, "260 notes all stay (the old cap would have dropped 10)")
+  for i = #M.Log(), n0 + 1, -1 do table.remove(M.Log(), 1) end
+  clock = clock0 + 100
+  M.Mark()   -- the clock back where the later tests expect it
+end
 
 H.section("/bism (and /memories)")
 H.ok(type(_G.SlashCmdList.BISMEMORIES) == "function", "slash registered")
@@ -4605,6 +4631,64 @@ end)()
 
   d.gap, d.delay, _G.Screenshot, _G.C_QuestLog, _G.UnitClass = keepGap, keepDelay, keepShot, keepQL, keepClass
   _G.GetTime = keepGT
+end)()
+
+-- THE SNAPSHOT KEY (11 Dec 2026, Arn: "we add a bind a key to snapshot so it can try and do its best on the notes and
+-- say it was a manual snapshot"). GetBindingKey as the client answers it: the key's name, or nil when nothing is bound.
+;(function()
+  H.section("11 Dec 2026: the snapshot key")
+  local M, J = NS.M, NS.J
+  local d = _G.BiSMemoriesDB
+  local keepGap, keepDelay, keepShot, keepGT, keepTimer, keepBK = d.gap, d.delay, _G.Screenshot, _G.GetTime, _G.C_Timer, _G.GetBindingKey
+  local clock, shots, q, bound = 2e16, 0, {}, nil
+  _G.GetTime = function() clock = clock + 100 return clock end
+  _G.Screenshot = function() shots = shots + 1 end
+  _G.C_Timer = { After = function(_, fn) q[#q + 1] = fn end }
+  _G.GetBindingKey = function(name) if name == "BISMEMORIES_SNAPSHOT" then return bound end return nil end
+  d.gap, d.delay = 0, 0
+  H.cvars.HDROutput = "0"
+  local function run() local t = q q = {} for _, fn in ipairs(t) do fn() end end
+
+  local fh = io.open("Bindings.xml", "rb")
+  local xml = fh and fh:read("*a") or ""
+  if fh then fh:close() end
+  H.ok(xml:find('name="BISMEMORIES_SNAPSHOT"', 1, true) and xml:find('category="BiS&gt;Keybinds"', 1, true)
+       and xml:find("BiSMemories_Snapshot()", 1, true), "Bindings.xml: the snapshot key, in BiS>Keybinds")
+  H.ok(type(_G.BiSMemories_Snapshot) == "function" and _G.BINDING_NAME_BISMEMORIES_SNAPSHOT
+       and _G.BINDING_HEADER_BISMEMORIES, "its function, and its name in Key Bindings")
+
+  local n0 = #M.Log()
+  said = {}
+  _G.BiSMemories_Snapshot()
+  run()
+  local e = M.Log()[1]
+  H.ok(#M.Log() == n0 + 1 and e.reason == "manual" and e.detail == "manual snapshot", "the key: a note, a manual snapshot",
+       tostring(e and e.detail))
+  H.ok(e.char and e.zone and e.level and e.file and e.file:find("^WoWScrnShot_"), "with who, where, level and the picture's name")
+  H.ok(shots >= 1, "and the picture")
+  H.ok(said[#said] and said[#said]:find("snapshot, with its note", 1, true), "it says so", said[#said])
+  d.manual = false
+  said = {}
+  _G.BiSMemories_Snapshot()
+  H.ok(#M.Log() == n0 + 1 and said[#said]:find("no snapshot", 1, true), "a refused one says why", said[#said])
+  d.manual = nil
+
+  H.eq(M.SnapKey(), nil, "no key bound: none")
+  bound = "F11"
+  H.eq(M.SnapKey(), "F11", "the bound key, by its name")
+
+  local f = J.Build()
+  H.ok(f.snap and strip(f.snap.word._text) == "SNAP", "the journal has a SNAP key")
+  J.Show()
+  local n1 = #M.Log()
+  f.snap:Click()
+  H.ok(not J.frame:IsShown() and #M.Log() == n1, "SNAP: the journal steps away first")
+  run()
+  H.ok(#M.Log() == n1 + 1 and M.Log()[1].detail == "manual snapshot", "then the snapshot, with its note")
+  run()
+  for i = #M.Log(), n0 + 1, -1 do table.remove(M.Log(), 1) end
+
+  d.gap, d.delay, _G.Screenshot, _G.GetTime, _G.C_Timer, _G.GetBindingKey = keepGap, keepDelay, keepShot, keepGT, keepTimer, keepBK
 end)()
 
 H.report()
