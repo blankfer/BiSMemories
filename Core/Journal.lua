@@ -982,12 +982,24 @@ end
 -- plates sit on the floor under their model, J.PLATE_FLOOR px up from its bottom - standing or lying
 J.PLATE_W, J.PLATE_BAR, J.PLATE_FLOOR = 150, 12, 2
 J.SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"   -- the raid skull, at the fallen bar's left end
---- what a memory says about each side: { name, fell, word, boss } or nil (no plate)
+--- THE BRAG (12 Dec 2026, Arn: "since we cant find our health maybe we do a joke/silly line % like owning 100% easy
+--- 100% no sweat 100% 1 shot 75% a lil random but not accurate just as a joke"): your standing bar after a boss kill
+--- says one of these, the bar filled to its made-up number - a joke, never your health (Forever hides it). ONE line a
+--- memory for good, picked by when it was taken (like J.PoseFor), so it does not change each time you look.
+J.BRAG = { { "100% - OWNED", 100 }, { "EASY - 100%", 100 }, { "NO SWEAT - 100%", 100 }, { "ONE SHOT - 75%", 75 },
+           { "NOT A SCRATCH - 100%", 100 }, { "TOO EASY - 99%", 99 }, { "BARELY TRIED - 100%", 100 },
+           { "WHAT BOSS? - 100%", 100 }, { "CLOSE CALL - 12%", 12 }, { "CAKEWALK - 98%", 98 }, { "GG EZ - 100%", 100 } }
+function J.BragFor(e)
+  local at = type(e) == "table" and tonumber(e.at) or 0
+  return J.BRAG[(math.floor(at) % #J.BRAG) + 1]
+end
+--- what a memory says about each side: { name, fell, word, boss, cls, pct } or nil (no plate)
 function J.PlateFor(e, who)
   if type(e) ~= "table" then return nil end
   local you = tostring(e.char or ""):match("^[^%-]+")
   if e.reason == "boss" then
-    if who == "you" then return you and you ~= "" and { name = you, fell = false, word = "STANDING", cls = e.class } or nil end
+    local b = J.BragFor(e)
+    if who == "you" then return you and you ~= "" and { name = you, fell = false, word = b[1], pct = b[2], cls = e.class } or nil end
     local boss = M.BossName(e)
     return boss and { name = boss, fell = true, word = "DEFEATED", boss = true } or nil
   elseif e.reason == "death" then
@@ -1013,7 +1025,9 @@ local function plate(parent)
   pl.well:SetSize(J.PLATE_W - 2, J.PLATE_BAR - 2)
   pl.well:SetColorTexture(J.Glass("black"))
   pl.fill = pl:CreateTexture(nil, "OVERLAY", nil, 1)       -- (12 Dec, Arn: "fill our name plate with our class color")
-  pl.fill:SetAllPoints(pl.well)
+  pl.fill:SetPoint("TOPLEFT", pl.well, "TOPLEFT", 0, 0)
+  pl.fill:SetPoint("BOTTOMLEFT", pl.well, "BOTTOMLEFT", 0, 0)
+  pl.fill:SetWidth(J.PLATE_W - 2)
   pl.skull = pl:CreateTexture(nil, "OVERLAY", nil, 2)
   pl.skull:SetSize(J.PLATE_BAR + 4, J.PLATE_BAR + 4)
   pl.skull:SetPoint("CENTER", pl.edge, "LEFT", 0, 0)
@@ -1039,6 +1053,7 @@ function J.Plates(e, p)
       local c = not s.fell and s.cls and type(_G.RAID_CLASS_COLORS) == "table" and _G.RAID_CLASS_COLORS[s.cls]
       if type(c) == "table" and tonumber(c.r) then
         pl.fill:SetColorTexture(c.r, c.g, c.b)
+        pl.fill:SetWidth(math.max(1, (J.PLATE_W - 2) * (tonumber(s.pct) or 100) / 100))   -- to the brag's number
         pl.fill:Show()
         pl.edge:SetColorTexture(c.r, c.g, c.b)
         -- the word dark on a light colour (druid, priest, rogue...), white on a dark one (shaman blue, warlock)

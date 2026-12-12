@@ -1796,7 +1796,17 @@ end
     local tw, yw = strip(pl.them.word._text), strip(pl.you.word._text)
     H.ok(tw == "0% - DEFEATED" and strip(pl.them.name._text):find(M.BossName(mine), 1, true)
          and pl.them.skull:IsShown(), "the boss: a skull, its name, 0% - DEFEATED", tw)
-    H.ok(yw == "STANDING" and not pl.you.skull:IsShown(), "you: STANDING, no skull, no number", yw)
+    local brag = J.BragFor(mine)
+    H.ok(yw == brag[1] and not pl.you.skull:IsShown(), "you: a brag line (a joke, Arn 12 Dec), no skull", yw)
+    J.Plates(mine, f.post)
+    H.eq(strip(pl.you.word._text), yw, "the same memory, the same brag - every time you look")
+    local seen = {}
+    for at = 1, 40 do seen[J.BragFor({ at = at })[1]] = true end
+    local n = 0 for _ in pairs(seen) do n = n + 1 end
+    H.eq(n, #J.BRAG, "every brag gets its turn across memories")
+    for _, b in ipairs(J.BRAG) do
+      H.ok(type(b[1]) == "string" and #b[1] <= 22 and b[1]:find(tostring(b[2]) .. "%", 1, true), "a brag carries its own number: " .. b[1])
+    end
     local r, g = pl.them.edge._color and pl.them.edge._color[1], pl.them.edge._color and pl.them.edge._color[2]
     H.ok(r and r > 0.8 and g < 0.4, "the fallen one's bar is red")
     -- yours filled in your class's colour (Arn, 12 Dec), the word dark on it; the boss's never filled
@@ -1810,6 +1820,14 @@ end
     H.ok(pl.you.fill:IsShown() and fc and math.abs(fc[1] - 1) < 0.01 and math.abs(fc[3] - 0.04) < 0.01,
          "your STANDING bar is filled in your class colour (a druid: orange)")
     H.ok(pl.you.word._color and pl.you.word._color[1] < 0.1, "with the word dark on a light colour")
+    local want = (J.PLATE_W - 2) * J.BragFor(druid)[2] / 100
+    H.ok(math.abs((pl.you.fill._w or pl.you.fill:GetWidth() or 0) - want) < 0.5, "filled to the brag's number", tostring(pl.you.fill._w))
+    local shot = {}
+    for k, v in pairs(druid) do shot[k] = v end
+    shot.at = 3                                                     -- J.BRAG[4]: ONE SHOT - 75%
+    J.Plates(shot, f.post)
+    H.ok(strip(pl.you.word._text) == "ONE SHOT - 75%" and math.abs((pl.you.fill._w or 0) - (J.PLATE_W - 2) * 0.75) < 0.5,
+         "ONE SHOT - 75%: three quarters filled", tostring((pl.you.fill._w or 0)))
     _G.RAID_CLASS_COLORS = { DRUID = { r = 0, g = 0.44, b = 0.87 } }        -- shaman blue (Chainheal's)
     J.Plates(druid, f.post)
     H.ok(pl.you.word._color and pl.you.word._color[1] > 0.9, "and white on a dark one (shaman blue)")
