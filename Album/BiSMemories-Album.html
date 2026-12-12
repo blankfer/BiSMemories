@@ -754,6 +754,28 @@ function copyCard(s, cv) {
 // me click the screenshot" - and nothing was saved). A canvas that has held a picture the page opened by itself is
 // marked for good; drawing the picked file over it does not clear the mark. So after a pick the drawing goes onto a
 // fresh canvas, put in the old one's place (same id and class).
+// THE PICTURE'S PATH ON THE CLIPBOARD (Arn, 11 Dec 2026: "can we not prefill this search to only show the picture in
+// folder? or save the last part to the file name so i can just paste it"). The file window is Windows' own - a page
+// cannot type into it - but the click that opens it may write the clipboard first: then Ctrl+V and Enter pick it.
+// The whole path (the dialog takes one anywhere), or the name alone when the page cannot tell where it is.
+function shotPath(name) {
+  var w = whereAmI();
+  return w ? w.parent + "\\" + w.ver + "\\Screenshots\\" + name : name;
+}
+function clipPath(name) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(shotPath(name)).catch(function () {});
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function pickSay(name, clipped) {
+  return "your browser shows this picture but will not hand it over &mdash; pick it once: <b>" + esc(name) + "</b>" +
+    (clipped ? " &mdash; its path is on your clipboard: in the window press <b>Ctrl+V</b>, then <b>Enter</b>"
+             : " in your Screenshots folder");
+}
 function freshCanvas(cv) {
   var nu = cv.cloneNode(false);
   if (cv.parentNode) cv.parentNode.replaceChild(nu, cv);
@@ -773,8 +795,7 @@ function pickCard(s, cv, then) {
       else { busy("picked &mdash; press <b>COPY</b> again"); document.getElementById("track").className = "track done"; }
     });
   };
-  busy("your browser lets this page show that picture but not hand it over &mdash; pick it once: <b>" + esc(s.name) +
-       "</b> in your Screenshots folder");
+  busy(pickSay(s.name, clipPath(s.name)));
   document.getElementById("track").className = "track done";
   inp.click();
 }
@@ -1078,8 +1099,7 @@ function shareHandOver(then) {
     freshCanvas(cv);   // the old one stays "not yours" (freshCanvas); shareDraw finds the new one by its id
     shareLoad(s, function () { shareDraw(); then(document.getElementById("sharecv"), true); });
   };
-  shareSay("your browser shows this picture but will not hand it over &mdash; pick it once: <b>" + esc(s.name) +
-           "</b> in your Screenshots folder");
+  shareSay(pickSay(s.name, clipPath(s.name)));
   inp.click();
 }
 document.getElementById("sharebtn").onclick = function (e) { e.stopPropagation(); if (at >= 0) shareOpen(view[at]); };

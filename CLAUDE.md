@@ -107,7 +107,9 @@ Read ../_bisdev/CLAUDE.md first.
   picked looks A + C of three sketches): the lightbox's SHARE opens `#sharebox` - the whole screenshot, never cut, at a
   feed size (`SHARE_SIZES` 4:5 / 1:1 / 16:9 / 9:16), its bands the card (`SHARE_DRAW.pass` boarding pass, `.clean` the
   picture blurred behind white type); `sharePlace` shrinks a 16:9 shot so the card keeps `need`; `shareWords` (names
-  hidden unless ticked), `shareText` (shrinks to 60% / 12 px, then "..."). Look + size kept in localStorage.
+  hidden unless ticked), `shareText` (shrinks to 60% / 12 px, then "..."). Look + size kept in localStorage. A pick (the
+  canvas-taint rule) first puts the picture's whole path on the clipboard (`clipPath` / `shotPath`: Ctrl+V, Enter in
+  the file window), then draws on a fresh canvas (`freshCanvas` - a canvas once marked stays marked; Arn found it live).
   `dev/album-test.js` (node, by hand) lays out 72 cards and keeps every word on the card, off the picture, apart.
 - `UI/Options.lua` (`ns.CFG`): BiSTheme's options window in two columns, the minimap button (kit standard, Minimap
   minor 5: left = journal, right = `CFG.Toggle`, our own options window - right-click again closes it, never the

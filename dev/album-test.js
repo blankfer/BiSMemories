@@ -177,10 +177,13 @@ console.log("share picture: " + layouts + " layouts, " + words + " words placed"
     SHARE_DRAW: { pass: (c, w, h, img) => c.drawImage(img) }, sharePick: { look: "pass" },
     shareSize: () => ({ w: 10, h: 10 }), shareWords: () => ({}), shareFileName: () => "card.jpg",
     esc: t => t, shareSay: t => said.push(t), shareNames: false, shareImg: null,
-    navigator: { clipboard: { write: () => Promise.resolve() } }, ClipboardItem: function () {},
+    navigator: { clipboard: { write: () => Promise.resolve(), writeText: t => { clipped.push(t); return Promise.resolve(); } } },
+    ClipboardItem: function () {},
+    location: { protocol: "file:", pathname: "/C:/Program%20Files%20(x86)/World%20of%20Warcraft/_forever_/Interface/AddOns/BiSMemories/Album/BiSMemories-Album.html" },
   };
+  const clipped = [];
   vm.createContext(dctx);
-  vm.runInContext(["handedOver", "freshCanvas", "shareLoad", "shareDraw", "shareHandOver"].map(grab).join("\n") + "\n" +
+  vm.runInContext(["whereAmI", "shotPath", "clipPath", "pickSay", "handedOver", "freshCanvas", "shareLoad", "shareDraw", "shareHandOver"].map(grab).join("\n") + "\n" +
     between('document.getElementById("sharesave").onclick', 'document.getElementById("x").onclick'), dctx);
   // the page opened the picture by itself: it shows, but marks the canvas
   dctx.shareShot = { name: "WoWScrnShot_120626_102629.jpg", url: "../../../Screenshots/WoWScrnShot_120626_102629.jpg" };
@@ -189,6 +192,12 @@ console.log("share picture: " + layouts + " layouts, " + words + " words placed"
   els.sharesave.onclick();
   ok(downloads.length === 1 && downloads[0] === "card.jpg", "SAVE IMAGE after the pick: the picture IS saved", JSON.stringify(downloads));
   ok(said.some(t => /saved/.test(t)), "and it says so", said.join(" | "));
+  ok(clipped[0] === "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Screenshots\\WoWScrnShot_120626_102629.jpg",
+     "the pick: the picture's whole path on the clipboard first", clipped[0]);
+  ok(said.some(t => /Ctrl\+V<\/b>, then <b>Enter/.test(t)), "and the words say Ctrl+V, Enter", said.join(" | "));
+  ok(/in your Screenshots folder/.test(dctx.pickSay("x.jpg", false)), "no clipboard: the old words");
+  dctx.location = { protocol: "https:", pathname: "/x.html" };
+  ok(dctx.shotPath("x.jpg") === "x.jpg", "a page that cannot tell where it is: the name alone");
   ok(!els.sharecv.marked, "the canvas on the page now is a fresh one");
   els.sharesave.onclick();
   ok(downloads.length === 2, "a second SAVE needs no second pick");
