@@ -44,6 +44,7 @@ function CFG.Sections()
       toggle("duel", "duels won", "Winning a duel."),
       toggle("zone", "new places", "A zone this character has never been to - three a session at most."),
       toggle("exalted", "exalted", "Going exalted with anyone."),
+      toggle("classquest", "class quests", "A class quest: the moment it is done (the summoned boss falls, the demon is bound) and its turn-in."),
       toggle("candid", "a candid a week", "One picture a week at a random moment - the half of a year nobody photographs."),
       toggle("first", "firsts", "Your first mount, a new mount, learning to ride."),
       toggle("gamba", "gamba wins", "Your biggest win yet at a BiS Gamba table."),
@@ -234,10 +235,10 @@ function CFG.Pages()
       desc = "How every picture is taken: the interface out of the way for the instant of it, a click so you know, "
         .. "and a pause between two so one loot burst is not forty.",
       usage = "/bism now [note]   /bism clean   /bism hdr   /bism sound   /bism gap <seconds>" },
-    { key = "milestones", title = "milestones", options = rows("levelup", "achievement", "first", "exalted"),
+    { key = "milestones", title = "milestones", options = rows("levelup", "achievement", "first", "exalted", "classquest"),
       desc = "The big steps of a character: every level, every achievement, your first mount and learning to ride, "
-        .. "going exalted.",
-      usage = "/bism on|off levelup   achievement   first   exalted" },
+        .. "going exalted, your class quests.",
+      usage = "/bism on|off levelup   achievement   first   exalted   classquest" },
     { key = "bosses", title = "bosses", switch = switch("boss"), options = rows("bossEvery"),
       desc = "A boss the first time this character kills it, and again when a kill is your fastest yet.",
       usage = "/bism on|off boss   /bism every boss" },

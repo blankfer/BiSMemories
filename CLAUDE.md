@@ -24,6 +24,15 @@ Read ../_bisdev/CLAUDE.md first.
   bosses = first kill + fastest yet (`M.BossKill`, ENCOUNTER_START timing), deaths worth keeping
   (`M.Death`: C_DeathRecap killer, BiSToolsAPI.IsRival, in a boss fight, first death), firsts (mount,
   riding), the biggest BiS Gamba win (BiSGambaAPI callback). `M.OnEvent` scrubs secrets, then `M.Decide`.
+- `Core/ClassQuest.lua` (`ns.CQ`, 11 Dec 2026; Arn's shaman class quest in Scholomance got no picture - research in
+  `C:\Users\arnol\BiS\reports\Forever class quest memories.md`): trigger `classquest` (on for every save, `ns.ADDED`
+  stamp `classq1`). Two pictures per class quest WITH WORK IN IT (`CQ.HasWork`: objectives): THE MOMENT (`CQ.Check` on
+  QUEST_LOG_UPDATE - a carried quest turning complete; the log reads plainly inside, in a fight too) and THE TURN-IN
+  (`CQ.TurnedIn` on QUEST_TURNED_IN - only when the moment was shot, or a big one in `CQ.KNOWN`). Class = tag 21 /
+  tagName "Class" (`CQ.IsClass`, UNVERIFIED Forever sets it), else the log header is your class's name, else `CQ.KNOWN`.
+  The book `M.Char().classq` (title, how, work, done, shot, goneAt) is walked (`CQ.Walk`) only on QUEST_ACCEPTED /
+  QUEST_REMOVED / PLAYER_ENTERING_WORLD; with nothing carried a log update asks the client nothing. Never by a
+  creature's name or yell (secret inside). Events appended to `M.EVENTS` at load (registered once, never from a timer).
 - `Core/Moments.lua`: on this day (`M.OnThisDay`, once a day), the year (`M.Summary`, `M.SummaryLines`),
   the group photo (`M.GroupPhoto` / `M.Countdown`, LibBiSComm MOD "MEM" CMD "SNAP").
 - `Core/Map.lua` (`ns.MapView`): the journal's map page as a NAVIGATION DISPLAY (8 Nov 2026) - map art tiles
@@ -38,7 +47,9 @@ Read ../_bisdev/CLAUDE.md first.
   (`J.Key`: raised, pops, green `lit` bar) - `f.tabs` MEMORIES / MAP / YEAR, `f.who` CHARACTER, `f.close`, soft
   keys `f.prev`/`f.next` (memories) or `f.rangeDown`/`f.knob`/`f.rangeUp` (map). Left: `J.Pages()` (`J.PER` = 6
   memories a page, night headings repeated), `J.Turn`, `J.PageOf`, magenta brackets `f.selL/R`; or the map
-  (`J.PaintMap`) or the year. Right: the postcard (`J.Postcard`, poses `J.POSE`; the creature by `display`,
+  (`J.PaintMap`) or the year. Right: the postcard (`J.Postcard`, poses `J.POSES` - a few a kind, one kept per memory by its time `J.PoseFor`,
+  a click on yourself walks on `J.PoseClick` (never on the share card); a killer gloats `J.GLOAT` if its model has the
+  move; `J.POSE` = each kind's old one pose; the creature by `display`,
   BiS Tools' `CodexCreature`, else `npc` - `J.Ask` looks again `J.LOAD_WAIT` later, asks again if nothing drew,
   `J.Look` sets the pose (a boss `J.DEAD`, UNVERIFIED, else 1) and the camera only once drawn), the note, the data
   blocks `f.data` (`J.DATA`). The memo line (ALBUM, `f.pathBox`, the count), the on-this-day card (`J.Toast`),

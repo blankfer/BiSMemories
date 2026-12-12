@@ -72,7 +72,62 @@ end
 
 -- THE POSE OF THE MOMENT: the client's animation ids (BiS Gamba's and ADVENT's, seen in game)
 J.POSE = { levelup = 68, boss = 82, loot = 64, achievement = 80, death = 1, duel = 82, zone = 84, exalted = 113,
-           candid = 0, manual = 67, first = 68, gamba = 70, group = 67 }
+           candid = 0, manual = 67, first = 68, gamba = 70, group = 67, classquest = 113 }
+-- MORE POSES A MOMENT (11 Dec 2026, Arn: "lets expand the 3d emotes a bit more in the memories"): each kind has a few,
+-- and a memory keeps ONE of them for good (picked by when it was taken, J.PoseFor), so two level-ups do not stand
+-- alike and the same memory never changes. Click yourself on the postcard for the next one. Ids are the emotes BiS
+-- Gamba's seats play in game (talk 60, exclaim 64, question 65, bow 66, wave 67, cheer 68, dance 69, laugh 70, roar 74,
+-- kneel 75, cry 77, beg 79, applaud 80, shout 81, flex 82, shy 83, point 84, salute 113) and BiS Shell's probe list
+-- (cast all around 52, battle roar 53, sit 97). The first of each list is the one pose the kind had before.
+J.POSES = {
+  levelup = { 68, 69, 82, 74 },                 -- cheer, dance, flex, roar
+  boss = { 82, 68, 74, 53, 113 },               -- flex, cheer, roar, battle roar, salute
+  loot = { 64, 68, 70, 84 },                    -- exclaim, cheer, laugh, point
+  achievement = { 80, 66, 68, 113 },            -- applaud, bow, cheer, salute
+  death = { 1 },                                -- the client's death
+  duel = { 82, 70, 66, 81 },                    -- flex, laugh, bow, shout
+  zone = { 84, 64, 65, 97 },                    -- point, exclaim, question, sit and look
+  exalted = { 113, 66, 80, 75 },                -- salute, bow, applaud, kneel
+  candid = { 0, 60, 97, 83 },                   -- stand, talk, sit, shy
+  manual = { 67, 60, 84, 69 },                  -- wave, talk, point, dance
+  first = { 68, 64, 67, 82 },                   -- cheer, exclaim, wave, flex
+  gamba = { 70, 68, 69, 82 },                   -- laugh, cheer, dance, flex
+  group = { 67, 68, 80, 69 },                   -- wave, cheer, applaud, dance
+  classquest = { 113, 52, 75, 74, 66 },         -- salute, cast all around, kneel, roar, bow
+}
+-- whoever killed you stands over you: a few of theirs (a creature may have none - J.Look asks HasAnimation first)
+J.GLOAT = { 70, 74, 82, 53 }                    -- laugh, roar, flex, battle roar
+
+--- Click yourself on a postcard (the journal's, the lounge's - never the share card's, which is a photograph): the next
+--- pose of the memory's list. Wired once per model; the hint lives in the tooltip (one bar, one label).
+function J.PoseClick(you, p)
+  if p.own or you.poseWired or not you.SetScript then return end
+  you.poseWired = true
+  pcall(you.EnableMouse, you, true)
+  you:SetScript("OnMouseUp", function(self)
+    local e = p.postFor
+    if type(e) ~= "table" then return end
+    p.poseStep = (p.poseStep or 0) + 1
+    pcall(self.SetAnimation, self, J.PoseFor(e, p.poseStep))
+  end)
+  you:SetScript("OnEnter", function(self)
+    local tip = rawget(_G, "GameTooltip")
+    if not tip then return end
+    tip:SetOwner(self, "ANCHOR_TOP")
+    tip:SetText("Click: another pose")
+    tip:Show()
+  end)
+  you:SetScript("OnLeave", function() local tip = rawget(_G, "GameTooltip") if tip then tip:Hide() end end)
+end
+
+--- The pose a memory strikes: its kind's list, one picked by when it was taken (`step` = clicks since, to walk on).
+function J.PoseFor(e, step)
+  local reason = type(e) == "table" and e.reason or nil
+  local list = J.POSES[reason or ""]
+  if not list then return J.POSE[reason or ""] or 0 end
+  local at = type(e) == "table" and tonumber(e.at) or 0
+  return list[((at + (step or 0)) % #list) + 1]
+end
 
 local function rgb(name) return T.rgb(name) end
 local function tex(parent, layer, name, a)
@@ -804,6 +859,14 @@ function J.Look(m, e)
       local ok, has = pcall(m.HasAnimation, m, J.DEAD)
       if ok and has == false then anim = 1 end
     end
+  elseif type(e) == "table" and e.reason == "death" and m.HasAnimation then
+    -- whoever killed you gloats: the memory's own pick of J.GLOAT, else the next one this model has, else it stands
+    local n, at = #J.GLOAT, tonumber(e.at) or 0
+    for i = 0, n - 1 do
+      local pick = J.GLOAT[((at + i) % n) + 1]
+      local ok, has = pcall(m.HasAnimation, m, pick)
+      if ok and has == true then anim = pick break end
+    end
   end
   pcall(m.SetAnimation, m, anim)
   pcall(m.SetPortraitZoom, m, 0)
@@ -863,7 +926,9 @@ function J.Postcard(e, p)
       for _, id in pairs(e.gear) do pcall(you.TryOn, you, "item:" .. tostring(id)) end
     end
     pcall(you.SetFacing, you, 0.5)
-    pcall(you.SetAnimation, you, J.POSE[e.reason] or 0)
+    p.poseStep = 0
+    pcall(you.SetAnimation, you, J.PoseFor(e, 0))
+    J.PoseClick(you, p)
   else
     you:Hide()
     if type(e) == "table" and e.char then

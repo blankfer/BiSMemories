@@ -1752,9 +1752,31 @@ end
   H.ok(f.withBtns[1].fs._color and f.withBtns[1].fs._color[1] > 0, "in their class colour")
   H.eq(f.fileBox._text, "WoWScrnShot_102126_201500", "the picture's file name, ready to copy")
   local you, them = f.post.you, f.post.them
-  H.ok(you._unit == "player" and you._undressed and #you._tried == 2 and you._anim == J.POSE.boss,
+  H.ok(you._unit == "player" and you._undressed and #you._tried == 2 and you._anim == J.PoseFor(mine, 0),
        "THE POSTCARD: you, in what you wore, in the moment's pose", tostring(you._anim))
+  local inList = false
+  for _, a in ipairs(J.POSES.boss) do if a == you._anim then inList = true end end
+  H.ok(inList, "a pose out of the boss's list")
+  H.ok(you._mouse == true and you._scripts.OnMouseUp, "you can be clicked on the postcard")
+  you._scripts.OnMouseUp(you)
+  H.eq(you._anim, J.PoseFor(mine, 1), "click yourself: the next pose")
+  you._scripts.OnMouseUp(you)
+  H.eq(you._anim, J.PoseFor(mine, 2), "and the next")
   H.ok(them:IsShown() and them._creature == 11502 and them._anim == J.DEAD, "beside the boss, lying where it fell")
+  -- whoever killed you gloats: the memory's pick of J.GLOAT the model has, else the next, else it stands
+  do
+    local m = CreateFrame("DressUpModel")
+    local dm = { reason = "death", at = 0 }                       -- at 0: J.GLOAT[1] first
+    J.Look(m, dm)
+    H.eq(m._anim, J.GLOAT[1], "a killer with the move: it gloats")
+    H.noAnim[J.GLOAT[1]] = true
+    J.Look(m, dm)
+    H.eq(m._anim, J.GLOAT[2], "without it: the next one it has")
+    for _, a in ipairs(J.GLOAT) do H.noAnim[a] = true end
+    J.Look(m, dm)
+    H.eq(m._anim, 0, "none of them: it stands")
+    for _, a in ipairs(J.GLOAT) do H.noAnim[a] = nil end
+  end
   fitsIn(f, "the journal, a memory open")
   for i, hit in ipairs(J.frame.hits) do if hit.entry == theirs then hit:Click() end end
   H.ok(not you:IsShown() and strip(f.post.note._text) == "played by Altie" and not them:IsShown(),
@@ -2234,7 +2256,7 @@ end)()
   H.eq(spec.api and spec.api.name, "BiSMemoriesAPI", "its API named for other addon authors")
   H.ok(type(spec.about) == "string" and #spec.about > 20, "a line saying what it is for")
   local okSt, st = pcall(spec.status or error)
-  H.eq(okSt and st, "4 of 12 moments - sound off", "the front page: what is on, in a few words")
+  H.eq(okSt and st, "5 of 13 moments - sound off", "the front page: what is on, in a few words (class quests on, 11 Dec)")
   -- 8 Nov (Settings minor 3, the family rule - Arn of BiS> Tools: "it looks way way better do it for the other
   -- ones"): the page is the kit's DASHBOARD. Every section down the left, the picked one's settings big on the
   -- right, the help strip along the bottom - and the options window is left exactly as it is.
@@ -2722,7 +2744,8 @@ end)()
   local death = { reason = "death", detail = "killed by Hogger", at = os.time() - 20, char = M.Me(), npc = 448 }
   log[3] = death
   J.Select(death) run() run()
-  H.ok(them._creature == 448 and them._anim == 0 and them:GetModelFileID() > 0, "a killer stands")
+  H.ok(them._creature == 448 and them._anim == J.GLOAT[(death.at % #J.GLOAT) + 1] and them:GetModelFileID() > 0,
+       "a killer stands over you, alive - and gloats (11 Dec)", tostring(them._anim))
   J.Hide()
   J.sel = nil
 
@@ -4395,6 +4418,154 @@ end)()
   NS.Slash("probe stray")
   H.ok(said[#said] and said[#said]:find("stray windows:", 1, true), "/bism probe stray: the tripwire's answer", said[#said])
   d.gap, d.delay, _G.Screenshot, _G.SetCVar, _G.GetTime, _G.C_Timer = keepGap, keepDelay, keepShot, keepSet, keepGT, keepTimer
+end)()
+
+-- CLASS QUESTS (11 Dec 2026, Core/ClassQuest.lua; Arn's shaman class quest in Scholomance got no picture). The quest log
+-- below is Forever's shape: C_QuestLog.GetInfo(i) a table (headers carry isHeader and the header's title, questID 0),
+-- nil past the end; GetQuestTagInfo nil for an untagged quest; IsComplete a boolean; GetQuestObjectives a list.
+;(function()
+  H.section("11 Dec 2026: class quests")
+  local M, CQ, J = NS.M, NS.CQ, NS.J
+  local d = _G.BiSMemoriesDB
+  local keepGap, keepDelay, keepShot, keepQL, keepClass = d.gap, d.delay, _G.Screenshot, _G.C_QuestLog, _G.UnitClass
+  local keepGT, clock = _G.GetTime, 1e16       -- (a clock well past any earlier section's last shot)
+  _G.GetTime = function() clock = clock + 100 return clock end
+  d.gap, d.delay = 0, 0
+  H.cvars.HDROutput = "0"
+  _G.Screenshot = function() end
+  _G.UnitClass = function() return "Shaman", "SHAMAN" end
+  local LOG, TAGS, DONE, OBJ, TITLE = {}, {}, {}, {}, {}
+  _G.C_QuestLog = {
+    GetNumQuestLogEntries = function() local q = 0 for _, r in ipairs(LOG) do if not r.isHeader then q = q + 1 end end return #LOG, q end,
+    GetInfo = function(i) local r = LOG[i] if not r then return nil end
+      return { title = r.title, questID = r.isHeader and 0 or r.questID, isHeader = r.isHeader or false } end,
+    GetQuestTagInfo = function(id) return TAGS[id] end,
+    IsComplete = function(id) return DONE[id] == true end,
+    GetQuestObjectives = function(id) return OBJ[id] or {} end,
+    GetTitleForQuestID = function(id) return TITLE[id] end,
+  }
+  local function shot() return M.Log()[1] end
+
+  H.eq(M.Word("classquest"), "Class quest", "the kind in plain words")
+  H.ok(d.classquest == true and d.classq1 == true, "on for every save, written in once (stamp classq1)")
+  H.ok(M.frame._events.QUEST_LOG_UPDATE and M.frame._events.QUEST_TURNED_IN and M.frame._events.QUEST_ACCEPTED
+       and M.frame._events.QUEST_REMOVED, "the four quest events, registered at load with the camera's own")
+
+  -- nothing carried: a kill's log update costs nothing asked of the client
+  CQ.Book()
+  for k in pairs(CQ.Book()) do CQ.Book()[k] = nil end
+  local Cost = dofile(ROOT .. "/../_bisdev/dev/cost.lua")
+  local nQ, byQ = Cost.Count(function() for _ = 1, 200 do M.OnEvent("QUEST_LOG_UPDATE") end end)
+  H.ok(nQ == 0, "200 log updates with no class quest carried: nothing asked of the client - " .. nQ, Cost.Top(byQ))
+  H.eq(select(2, M.OnEvent("QUEST_LOG_UPDATE")), "no class quest carried", "and it says so")
+
+  -- the Darkreaver: under the class's own header, objectives to do
+  LOG = { { isHeader = true, title = "Scholomance" }, { title = "Plagued Hatchlings", questID = 5529 },
+          { isHeader = true, title = "Shaman" }, { title = "The Darkreaver Menace", questID = 8258 } }
+  OBJ[5529], OBJ[8258] = { { text = "0/20 slain" } }, { { text = "Darkreaver's Head: 0/1" } }
+  M.OnEvent("QUEST_ACCEPTED", 8258)
+  local book = CQ.Book()
+  H.ok(book[8258] and book[8258].how == "header" and book[8258].done == false and not book[5529],
+       "taken: the class quest is in the book (its header is your class), the dungeon's other quest is not")
+  local before = #M.Log()
+  H.eq(select(2, M.OnEvent("QUEST_LOG_UPDATE")), "no class quest finished", "a kill that does not finish it: no picture")
+  local ncost = Cost.Count(function() for _ = 1, 100 do M.OnEvent("QUEST_LOG_UPDATE") end end)
+  H.ok(ncost <= 100, "100 log updates with one class quest carried: one question each - " .. ncost)
+  DONE[8258] = true
+  local moment = M.OnEvent("QUEST_LOG_UPDATE")
+  H.ok(moment and moment.reason == "classquest" and moment.detail == "The Darkreaver Menace - done" and moment.quest == 8258
+       and #M.Log() == before + 1, "THE MOMENT: Darkreaver falls, the quest turns complete - a picture", moment and moment.detail)
+  H.eq(M.OnEvent("QUEST_LOG_UPDATE"), nil, "the next log update: not again")
+  LOG = { { isHeader = true, title = "Scholomance" }, { title = "Plagued Hatchlings", questID = 5529 } }
+  M.OnEvent("QUEST_REMOVED", 8258)                    -- the client may drop it from the log before the turn-in event
+  H.ok(book[8258] and book[8258].goneAt, "out of the log, finished: kept a while for its turn-in")
+  local handed = M.OnEvent("QUEST_TURNED_IN", 8258, 0, 0)
+  H.ok(handed and handed.detail == "The Darkreaver Menace - turned in" and not book[8258],
+       "THE TURN-IN: a second picture, with the reward - and the book lets it go", handed and handed.detail)
+
+  -- a letter to your trainer: complete when taken, nothing to do - no picture at all
+  LOG[#LOG + 1] = { isHeader = true, title = "Shaman" }
+  LOG[#LOG + 1] = { title = "Call of Water", questID = 1528 }
+  DONE[1528] = true
+  M.OnEvent("QUEST_ACCEPTED", 1528)
+  H.ok(book[1528] and book[1528].done == true, "a delivery: in the book, already complete")
+  H.eq(M.OnEvent("QUEST_LOG_UPDATE"), nil, "no moment")
+  H.eq(M.OnEvent("QUEST_TURNED_IN", 1528, 0, 0), nil, "and no turn-in picture: nothing happened worth one")
+  -- the client may say "not complete" for a moment right after you take a letter: still no moment
+  LOG[#LOG + 1] = { title = "A Letter Home", questID = 1529 }
+  M.OnEvent("QUEST_ACCEPTED", 1529)
+  DONE[1529] = true
+  H.eq(M.OnEvent("QUEST_LOG_UPDATE"), nil, "a letter the client calls complete a moment late: still no picture")
+  H.eq(M.OnEvent("QUEST_TURNED_IN", 1529, 0, 0), nil, "nor at its turn-in")
+
+  -- the client's own tag, wherever the log files it
+  LOG = { { isHeader = true, title = "Durotar" }, { title = "Call of Fire", questID = 1524 } }
+  TAGS[1524] = { tagID = 21 }
+  OBJ[1524] = { { text = "Fire Sapta: 0/1" } }
+  M.OnEvent("QUEST_ACCEPTED", 1524)
+  H.ok(book[1524] and book[1524].how == "tag", "the client's tag 21 says class quest, under any header")
+  LOG[#LOG + 1] = { title = "Fire Sapta", questID = 1525 }
+  TAGS[1525] = { tagName = "Class" }
+  OBJ[1525] = { { text = "x" } }
+  M.OnEvent("QUEST_ACCEPTED", 1525)
+  H.ok(book[1525] and book[1525].how == "tag", "or its tag's name, \"Class\"")
+  TAGS[1524], TAGS[1525] = nil, nil
+  LOG[#LOG] = nil
+
+  -- a big one handed in with no moment seen (taken before this version): its reward still gets a picture
+  TITLE[7631] = "Dreadsteed of Xoroth"
+  local known = M.OnEvent("QUEST_TURNED_IN", 7631, 0, 0)
+  H.ok(known and known.detail == "Dreadsteed of Xoroth - turned in", "a known epic one: the turn-in picture", known and known.detail)
+  H.eq(M.OnEvent("QUEST_TURNED_IN", 9999, 0, 0), nil, "any other quest: none")
+
+  -- dropped before it was done: forgotten
+  LOG = {}
+  M.OnEvent("QUEST_REMOVED", 1524)
+  H.ok(not book[1524], "abandoned: out of the book")
+
+  -- a login with a class quest already complete is not its moment
+  LOG = { { isHeader = true, title = "Shaman" }, { title = "Call of Air", questID = 1531 } }
+  OBJ[1531], DONE[1531] = { { text = "x" } }, true
+  M.OnEvent("PLAYER_ENTERING_WORLD")
+  H.ok(book[1531] and book[1531].done == true, "a login: the log walked, its state taken as it is")
+  H.eq(M.OnEvent("QUEST_LOG_UPDATE"), nil, "so no picture for a quest finished before")
+
+  -- the client hides the answer: no error, no picture
+  LOG = { { isHeader = true, title = "Shaman" }, { title = "Call of Earth", questID = 1517 } }
+  OBJ[1517] = { { text = "x" } }
+  M.OnEvent("QUEST_ACCEPTED", 1517)
+  local secretMeta = { __index = function() error("secret value: refused", 0) end,
+                       __tostring = function() error("secret value: refused", 0) end }
+  local realSecret = _G.issecretvalue
+  _G.issecretvalue = function(v) return getmetatable(v) == secretMeta end
+  _G.C_QuestLog.IsComplete = function() return setmetatable({}, secretMeta) end
+  local ok, got = pcall(M.OnEvent, "QUEST_LOG_UPDATE")
+  H.ok(ok and got == nil and book[1517].done == false, "a hidden answer is 'not yet', never an error")
+  _G.issecretvalue = realSecret
+  _G.C_QuestLog.IsComplete = function(id) return DONE[id] == true end
+
+  -- the switch
+  d.classquest = false
+  DONE[1517] = true
+  local off, why = M.OnEvent("QUEST_LOG_UPDATE")
+  H.ok(off == nil and why == "off", "switched off: no picture", tostring(why))
+  d.classquest = true
+
+  -- THE POSES (Arn: "lets expand the 3d emotes a bit more"): a few a kind, one kept per memory, a click for the next
+  for kind, list in pairs(J.POSES) do
+    H.ok(list[1] == J.POSE[kind], "the first pose of '" .. kind .. "' is the one it had before")
+  end
+  for kind in pairs(M.WORDS) do
+    if kind ~= "share" then H.ok(J.POSES[kind], "a pose list for every kind: " .. kind) end
+  end
+  local e1, e2 = { reason = "levelup", at = 1000 }, { reason = "levelup", at = 1001 }
+  H.ok(J.PoseFor(e1) ~= J.PoseFor(e2), "two level ups do not stand alike")
+  H.eq(J.PoseFor(e1), J.PoseFor(e1), "the same memory always strikes the same pose")
+  H.eq(J.PoseFor({ reason = "manual", at = 7 }, 1), J.POSES.manual[((7 + 1) % #J.POSES.manual) + 1], "a step walks the list")
+  H.eq(J.PoseFor({ reason = "nosuch" }), 0, "an unknown kind stands")
+
+  d.gap, d.delay, _G.Screenshot, _G.C_QuestLog, _G.UnitClass = keepGap, keepDelay, keepShot, keepQL, keepClass
+  _G.GetTime = keepGT
 end)()
 
 H.report()

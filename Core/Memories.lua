@@ -37,6 +37,8 @@ local TRIGGERS = {
   { key = "first",       label = "firsts: a mount, riding", on = true, word = "First" },
   { key = "gamba",       label = "your biggest gamba win", on = false, word = "Gamba" },
   { key = "group",       label = "group photos",          on = false, word = "Group photo" },
+  -- 11 Dec 2026 (Core/ClassQuest.lua): the moment a class quest is done, and its turn-in
+  { key = "classquest",  label = "class quests",          on = true, word = "Class quest" },
 }
 M.TRIGGERS = TRIGGERS
 M.WORDS = { manual = "By hand", share = "Share card" }    -- a share card (Share.lua) is no trigger: always by hand
@@ -1511,6 +1513,11 @@ function M.Decide(event, ...)
     if not line then return nil, "not exalted" end
     return M.Shoot("exalted", line)
 
+  elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED"
+      or event == "QUEST_REMOVED" then
+    if not ns.CQ then return nil, "ignored" end
+    return ns.CQ.OnEvent(event, ...)                -- class quests (Core/ClassQuest.lua)
+
   elseif event == "PLAYER_TARGET_CHANGED" then
     return M.LearnFace()
 
@@ -1528,6 +1535,7 @@ function M.Decide(event, ...)
     M.SeeZone(realZone())             -- wherever you logged in or zoned to, known from now on
     M.ArmCandid()                     -- a week up? book a moment somewhere in this session
     M.HookGamba()                     -- BiS Gamba's rounds, when it is installed
+    if ns.CQ then pcall(ns.CQ.Walk) end      -- the class quests you carry (Core/ClassQuest.lua)
     if M.OnThisDay then M.OnThisDay() end    -- once a day: "a year ago today..."
     return nil, "candid considered"
 
