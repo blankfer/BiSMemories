@@ -4875,12 +4875,13 @@ end)()
   local J = NS.J
   J.UPRIGHT, J.OWN_CAM = NS.REAL_UPRIGHT, NS.REAL_OWN_CAM
   local function model() return { HasAnimation = function() return true end, SetAnimation = function(self, a) self.anim = a end,
-                                   SetPortraitZoom = function() end, SetCamDistanceScale = function(self, v) self.cam = v end } end
+                                   SetPortraitZoom = function() end, SetCamDistanceScale = function(self, v) self.cam = v end,
+                                   SetModelScale = function(self, v) self.scale = v end } end
   local m = model()
   J.Look(m, { reason = "boss", npc = 11502 })
   H.eq(m.anim, 0, "Ragnaros stands")
-  H.ok(m.cam == J.OWN_CAM[11502] and m.cam < J.BOSS_CAM and m.lookedFor,
-       "and his camera only a step back (the usual stand-back made him a speck) - still marked drawn")
+  H.ok(m.cam == nil and m.scale and m.scale < 1 and m.lookedFor,
+       "and his camera left alone, the model made smaller (any distance lost him) - still marked drawn")
   m = model()
   J.Look(m, { reason = "boss", npc = 12118 })
   H.eq(m.cam, J.BOSS_CAM, "any other boss: the camera stands back")

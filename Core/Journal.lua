@@ -55,10 +55,11 @@ J.DEAD, J.BOSS_CAM = 6, 1.5
 -- bosses whose death pose hides them stand instead (npc ids). Ragnaros sinks into his lava: BiS Studio's first picture
 -- (12 Dec 2026) showed a lone flame where he should lie.
 J.UPRIGHT = { [11502] = true }
--- bosses with a camera of their own (npc id -> distance; no portrait zoom): the usual J.BOSS_CAM shrank Ragnaros to a
--- speck (Arn, 12 Dec 2026: "ragnaros appears normal size and then it goes tiny"); left alone he overflows the top
--- ("a little better"); so a step back only, UNVERIFIED until the studio's next picture
-J.OWN_CAM = { [11502] = 1.3 }
+-- bosses framed their own way (npc id -> function(model)), the camera left as the client drew them: ANY camera distance
+-- loses Ragnaros (BiS Studio, 12 Dec 2026: 1.5 / 1.3 a speck, 0.15-0.6 gone - the camera inside him; Arn: "ragnaros
+-- appears normal size and then it goes tiny"), none overflows the postcard - so the model is made smaller instead
+-- (UNVERIFIED until the studio's next picture)
+J.OWN_CAM = { [11502] = function(m) pcall(m.SetModelScale, m, 0.6) end }
 -- a death: your camera stands back so you, lying, are all in and clear of your nameplate (Arn, 12 Dec 2026, from the
 -- studio's picture: "move the camera back on deaths"); any other memory the client's own distance (1)
 J.DEATH_CAM = 1.6
@@ -903,8 +904,8 @@ function J.Look(m, e)
   end
   pcall(m.SetAnimation, m, anim)
   local own = type(e) == "table" and J.OWN_CAM[tonumber(e.npc) or 0]
-  if own then
-    pcall(m.SetCamDistanceScale, m, own)
+  if type(own) == "function" then
+    pcall(own, m)
   else
     pcall(m.SetPortraitZoom, m, 0)
     pcall(m.SetCamDistanceScale, m, J.BOSS_CAM)
