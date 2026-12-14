@@ -40,7 +40,7 @@ function CFG.Sections()
       toggle("boss", "first kills, fastest", "A boss the first time this character kills it, and again when a kill is your fastest yet."),
       toggle("loot", "rare loot", "Loot of the quality you pick under 'the camera' - and anyone's legendary."),
       toggle("achievement", "achievements", "Every achievement the game gives you."),
-      toggle("death", "deaths worth it", "Killed by a player or a rival, dying in a boss fight, and your very first death."),
+      toggle("death", "deaths worth it", "Killed by a player or a rival, the first time each boss kills you, and your very first death."),
       toggle("duel", "duels won", "Winning a duel."),
       toggle("zone", "new places", "A zone this character has never been to - three a session at most."),
       toggle("exalted", "exalted", "Going exalted with anyone."),
@@ -247,7 +247,7 @@ function CFG.Pages()
       desc = "Loot of the quality you pick here, and anyone's legendary.",
       usage = "/bism on|off loot   /bism loot <2-5>   /bism gems" },
     { key = "deaths", title = "deaths", switch = switch("death"), options = rows("deathEvery"),
-      desc = "The deaths worth keeping: killed by a player or a rival, dying in a boss fight, and your very first.",
+      desc = "The deaths worth keeping: killed by a player or a rival, the first time each boss kills you, and your very first.",
       usage = "/bism on|off death   /bism every death" },
     { key = "world", title = "out in the world", options = rows("zone", "duel", "candid", "gamba"),
       desc = "The smaller moments: a place this character has never been, a duel won, one candid picture a week, "

@@ -1260,7 +1260,7 @@ end
 
 ---------------------------------------------------------------- the deaths --
 -- A DEATH WORTH KEEPING (21 Oct review: one bad night of wipes was a dozen pictures). Kept: a player
--- killed you, or one of your BiS Tools rivals, or you died in a boss fight, or it is this character's
+-- killed you, or one of your BiS Tools rivals, or a boss killed you for the first time (M.FirstBossDeath), or it is this character's
 -- first death ever. Who killed you comes from the client's death recap (C_DeathRecap - BiS Tools reads
 -- the same, and measured it plain on Forever, 12 Oct). `/bism every death` (d.deathEvery) keeps them all.
 
@@ -1298,6 +1298,25 @@ function M.PvP()
   return kind == "pvp" or kind == "arena"
 end
 
+--- ONE DEATH A BOSS (13 Dec 2026, Arn, six "died fighting Kathris the Haunted" in one night: "too many memories of
+--- deaths"; his pick: the first death per boss). The first time a boss kills this character is kept, never again -
+--- stamped in the book's firsts as "death:<boss>" (so it folds with the book like every first). A death before this
+--- rule counts too: this character's own "died fighting <boss>" note in the log stamps it, so the old nights do not
+--- buy a boss one more. `/bism every death` still keeps them all. True = keep this one.
+function M.FirstBossDeath(c, boss)
+  local key = "death:" .. boss
+  if c.firsts[key] then return false end
+  local me, said = M.Me(), "died fighting " .. boss
+  for _, e in ipairs(M.Log()) do
+    if type(e) == "table" and e.reason == "death" and e.detail == said and (e.char == nil or e.char == me) then
+      c.firsts[key] = e.at or 0
+      return false
+    end
+  end
+  c.firsts[key] = (time and time()) or 0
+  return true
+end
+
 function M.Death()
   local c = M.Char()
   local killer, isPlayer, npc = M.Killer()
@@ -1308,7 +1327,12 @@ function M.Death()
   local first = not c.firsts.death
   c.firsts.death = c.firsts.death or ((time and time()) or 0)
   if killer and isPlayer then return M.Shoot("death", "killed by " .. killer, nil, extra) end
-  if M.fighting then return M.Shoot("death", "died fighting " .. M.fighting, nil, extra) end
+  if M.fighting then
+    if db().deathEvery or M.FirstBossDeath(c, M.fighting) then
+      return M.Shoot("death", "died fighting " .. M.fighting, nil, extra)
+    end
+    if not first then return nil, "died to " .. M.fighting .. " before" end
+  end
   if first then return M.Shoot("death", "your first death" .. (killer and (" - " .. killer) or ""), nil, extra) end
   if db().deathEvery then return M.Shoot("death", killer and ("killed by " .. killer) or where(), nil, extra) end
   return nil, "not a death worth keeping"

@@ -30,7 +30,7 @@ You killed Ragnaros for the first time. Somewhere in a folder of eleven hundred 
 - Levelling up
 - A boss: your first kill, and every kill that's your fastest yet
 - Loot of epic quality or better, an achievement, going exalted
-- A death worth keeping: killed by a player or one of your BiS Tools rivals, dying in a boss fight, your first death. In a battleground only a rival's kill counts.
+- A death worth keeping: killed by a player or one of your BiS Tools rivals, the first time each boss kills you, your first death. In a battleground only a rival's kill counts.
 - A duel won, a place you've never been, your first mount, learning to ride
 - Your biggest win at a BiS Gamba table
 - One candid shot a week, at a random moment

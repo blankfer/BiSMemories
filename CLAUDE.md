@@ -22,7 +22,7 @@ Read ../_bisdev/CLAUDE.md first.
   once via `M.MergeBook` (union, earliest firsts, kills add, best lowest, gamba highest), notes re-owned, the stray
   books kept in `d.keptBeforeRealmFix`. The suite's GetRealmName answers "" (top of dev/tests.lua),
   bosses = first kill + fastest yet (`M.BossKill`, ENCOUNTER_START timing), deaths worth keeping
-  (`M.Death`: C_DeathRecap killer, BiSToolsAPI.IsRival, in a boss fight, first death), firsts (mount,
+  (`M.Death`: C_DeathRecap killer, BiSToolsAPI.IsRival, the first death per boss `M.FirstBossDeath` - "death:<boss>" in firsts, old log notes count, first death), firsts (mount,
   riding), the biggest BiS Gamba win (BiSGambaAPI callback). `M.OnEvent` scrubs secrets, then `M.Decide`.
 - `Core/ClassQuest.lua` (`ns.CQ`, 11 Dec 2026; Arn's shaman class quest in Scholomance got no picture - research in
   `C:\Users\arnol\BiS\reports\Forever class quest memories.md`): trigger `classquest` (on for every save, `ns.ADDED`

@@ -1478,6 +1478,55 @@ end
   H.ok(dd and dd.detail == "died fighting Ragnaros", "dying in a boss fight", dd and dd.detail)
   M.OnEvent("ENCOUNTER_END", 672, "Ragnaros", 9, 40, 0)
   H.eq(M.fighting, nil, "a wipe ends the fight")
+
+  H.section("13 Dec: one death a boss (Arn: six Kathris deaths in one night, \"too many memories of deaths\")")
+  H.ok(M.Char().firsts["death:Ragnaros"], "the first Ragnaros death stamps the book")
+  local nLog = #M.Log()
+  M.OnEvent("ENCOUNTER_START", 672, "Ragnaros")
+  local again, againWhy = M.OnEvent("PLAYER_DEAD")
+  H.ok(again == nil and #M.Log() == nLog, "the second Ragnaros wipe: no memory", again and again.detail or againWhy)
+  H.eq(againWhy, "died to Ragnaros before", "and it says why")
+  M.OnEvent("ENCOUNTER_END", 672, "Ragnaros", 9, 40, 0)
+  M.OnEvent("ENCOUNTER_START", 663, "Lucifron")
+  local luc = M.OnEvent("PLAYER_DEAD")
+  H.ok(luc and luc.detail == "died fighting Lucifron", "another boss's first death is kept", luc and luc.detail)
+  local luc2 = M.OnEvent("PLAYER_DEAD")
+  H.eq(luc2, nil, "and that boss's second is not")
+  d.deathEvery = true
+  local every = M.OnEvent("PLAYER_DEAD")
+  H.ok(every and every.detail == "died fighting Lucifron", "`every death`: every boss death again", every and every.detail)
+  d.deathEvery = false
+  M.OnEvent("ENCOUNTER_END", 663, "Lucifron", 9, 40, 0)
+  -- a death from before the rule: its note in the log stamps the boss, so the old nights buy it no new memory
+  local L = M.Log()
+  L[#L + 1] = { char = M.Me(), at = 5, reason = "death", detail = "died fighting Kathris the Haunted" }
+  L[#L + 1] = { char = "Someone-Else", at = 6, reason = "death", detail = "died fighting Gharalis" }
+  nLog = #M.Log()
+  M.OnEvent("ENCOUNTER_START", 3001, "Kathris the Haunted")
+  local old, oldWhy = M.OnEvent("PLAYER_DEAD")
+  H.ok(old == nil and #M.Log() == nLog, "an old night's Kathris death counts: no memory", old and old.detail or oldWhy)
+  H.eq(M.Char().firsts["death:Kathris the Haunted"], 5, "stamped with that old note's time")
+  M.OnEvent("ENCOUNTER_END", 3001, "Kathris the Haunted", 9, 40, 0)
+  M.OnEvent("ENCOUNTER_START", 3002, "Gharalis")
+  local other = M.OnEvent("PLAYER_DEAD")
+  H.ok(other and other.detail == "died fighting Gharalis", "another character's note does not count for this one",
+       other and other.detail)
+  M.OnEvent("ENCOUNTER_END", 3002, "Gharalis", 9, 40, 0)
+  -- the log keeps 1000 notes; the book's stamp outlives a note the log let go
+  M.Char().firsts["death:Onyxia"] = 9
+  nLog = #M.Log()
+  M.OnEvent("ENCOUNTER_START", 1084, "Onyxia")
+  local ony = M.OnEvent("PLAYER_DEAD")
+  H.ok(ony == nil and #M.Log() == nLog, "the book's stamp alone is enough (the note long gone)", ony and ony.detail)
+  M.OnEvent("ENCOUNTER_END", 1084, "Onyxia", 9, 40, 0)
+  -- this character's very first death, in a boss fight it has died to before: still the first death
+  local firsts = M.Char().firsts
+  firsts.death = nil
+  M.OnEvent("ENCOUNTER_START", 672, "Ragnaros")
+  local fd = M.OnEvent("PLAYER_DEAD")
+  H.ok(fd and fd.detail:find("your first death", 1, true), "a first death ever is kept even on a boss died to before",
+       fd and fd.detail)
+  M.OnEvent("ENCOUNTER_END", 672, "Ragnaros", 9, 40, 0)
   d.deathEvery = true
   recap = nil
   H.ok(M.OnEvent("PLAYER_DEAD") ~= nil, "`every death`: every one")
