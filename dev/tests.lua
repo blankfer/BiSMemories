@@ -99,7 +99,7 @@ H.eq(NS.VERSION, TOC_VERSION, "version is the TOC's")
 -- THE API BEFORE LOGIN: the files are loaded, the saved notes are not. Every call answers, none throws.
 do
   local A = _G.BiSMemoriesAPI
-  H.ok(type(A) == "table" and A.major == 1 and A.version == 5, "BiSMemoriesAPI is there, major 1, version 5")
+  H.ok(type(A) == "table" and A.major == 1 and A.version == 6, "BiSMemoriesAPI is there, major 1, version 6")
   for _, call in ipairs({
     { "Ready", {} }, { "Memories", {} }, { "Latest", {} }, { "Kinds", {} }, { "TakeMemory", { "too early" } },
     { "ShareCard", { "BiSGuild", { title = "too early" } } }, { "ShareMemory", { "BiSGuild", 1 } },
@@ -1396,6 +1396,72 @@ end
   H.ok(e.map == 1413 and e.x == 0.5123 and e.y == 0.3, "and where on the map", tostring(e.x))
   H.ok(type(e.gear) == "table" and e.gear[16] == 17182, "and what you wore (the item ids)")
   H.ok(M.Word("levelup") == "Level up" and M.Word("manual") == "By hand", "the kinds in plain words")
+
+  -- STAGE DIRECTIONS (23 Dec 2026): what a replay will need and nobody can fill in later
+  do
+    H.ok(type(e.stage) == "table" and e.stage.v == 1 and e.stage.face == nil and e.stage.cast == nil, "a client that says nothing more: a stage all the same, nothing made up")
+    local names = { "GetPlayerFacing", "UnitSex", "GetShapeshiftForm", "IsMounted", "GetGameTime", "UnitGUID", "UnitName", "UnitRace", "UnitExists", "GetNumGroupMembers", "GetUnitName",
+      "IsInInstance", "GetInstanceInfo", "C_Map", "issecretvalue", "IsInRaid", "UnitIsUnit" }
+    local was = {}
+    for _, n in ipairs(names) do was[n] = rawget(_G, n) end
+    _G.GetPlayerFacing = function() return 1.23456 end
+    _G.UnitSex = function(u) return u == "player" and 3 or 2 end
+    _G.GetShapeshiftForm = function() return 0 end
+    _G.IsMounted = function() return true end
+    _G.GetGameTime = function() return 21, 5 end
+    _G.IsInRaid = function() return false end
+    _G.UnitIsUnit = function() return false end
+    _G.GetNumGroupMembers = function() return 2 end
+    _G.UnitExists = function(u) return u == "party1" or u == "party2" or u == "player" end
+    _G.GetUnitName = function(u) return u == "party1" and "Oakmoss Reed" or "Fern Hollow" end
+    _G.UnitRace = function(u) if u == "party1" then return "Night Elf", "NightElf" end return "Tauren", "Tauren" end
+    _G.UnitGUID = function(u) if u == "npc" then return "Creature-0-1-2-3-3057-0001ABCDEF" end return u == "target" and "Creature-0-1-2-3-99-0001ABCDEF" or nil end
+    _G.UnitName = function(u) return u == "npc" and "Cairne" or u == "player" and "Kumlust" or "Someone" end
+    _G.IsInInstance = function() return false, "none" end
+    _G.C_Map = { GetBestMapForUnit = function() return 1456 end,
+      GetPlayerMapPosition = function(_, u) return { GetXY = function() if u == "party2" then return 0, 0 end return u == "party1" and 0.61 or 0.6, 0.5 end } end }
+    wipe()
+    local s = M.Shoot("manual", "a turn-in").stage
+    H.ok(s.face == 1.23 and s.sex == 3 and s.form == nil and s.mount == true and s.hour == 21 and s.inst == nil, "how you stood: facing, sex, mounted, the hour", tostring(s.face))
+    H.ok(s.who == 3057 and s.whoName == "Cairne", "the quest giver's window before your target", tostring(s.who))
+    H.ok(#s.cast == 2 and s.cast[1].r == "NightElf" and s.cast[1].s == 2 and s.cast[1].x == 0.61 and s.cast[1].y == 0.5 and s.cast[2].r == "Tauren" and s.cast[2].x == nil, "your group: race, sex, and where they stood when the map knows")
+    H.ok(#log[1].with == 2 and log[1].with[1] == "Oakmoss Reed", "one of the cast per name")
+    -- in a dungeon: no facing, no map; the dungeon's id instead
+    _G.GetPlayerFacing = function() return nil end
+    _G.IsInInstance = function() return true, "party" end
+    _G.GetInstanceInfo = function() return "Scholomance", "party", 1, "", 5, 0, false, 289 end
+    _G.C_Map = { GetBestMapForUnit = function() return nil end, GetPlayerMapPosition = function() return nil end }
+    _G.UnitGUID = function(u) return u == "target" and "Creature-0-1-2-3-11622-0001ABCDEF" or nil end
+    _G.GetShapeshiftForm = function() return 2 end
+    _G.IsMounted = function() return false end
+    wipe()
+    s = M.Shoot("manual", "inside").stage
+    H.ok(s.inst == 289 and s.face == nil and s.cast[1].x == nil and s.who == 11622 and s.form == 2 and s.mount == nil, "in a dungeon: its id, your target, no place made up", tostring(s.inst))
+    -- hidden answers, and a client that breaks: the picture is taken all the same
+    _G.issecretvalue = function(v) return v == 289 or v == "NightElf" or type(v) == "string" and v:find("^Creature") ~= nil end
+    wipe()
+    s = M.Shoot("manual", "hidden").stage
+    H.ok(s.inst == nil and s.who == nil and s.cast[1].r == nil, "a hidden answer is left out")
+    _G.issecretvalue = was.issecretvalue
+    for _, n in ipairs({ "GetPlayerFacing", "UnitSex", "GetShapeshiftForm", "IsMounted", "GetGameTime", "GetInstanceInfo" }) do _G[n] = function() error("no") end end
+    wipe()
+    local e2 = M.Shoot("manual", "broken")
+    H.ok(e2 and e2.stage and e2.stage.v == 1 and e2.stage.sex == nil, "calls that fail: the memory is kept")
+    local real = M.Stage
+    M.Stage = function() error("no") end
+    wipe()
+    e2 = M.Shoot("manual", "no stage")
+    H.ok(e2 and e2.stage == nil and e2.detail == "no stage", "no stage at all: still a memory")
+    M.Stage = real
+    -- the API's copy is a copy
+    _G.GetPlayerFacing = function() return 2 end
+    wipe()
+    M.Shoot("manual", "copy")
+    local c = BiSMemoriesAPI.Latest()
+    if c and c.stage then c.stage.face = 9 H.ok(log[1].stage.face == 2, "the API hands out a copy") end
+    for _, n in ipairs(names) do _G[n] = was[n] end
+    wipe()
+  end
 
   -- EACH CHARACTER THEIR OWN PLACES (21 Oct review: an alt never had a first time where the main had been)
   M.Char().zones = {}
