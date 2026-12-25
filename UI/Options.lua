@@ -2,11 +2,11 @@
   BiSMemories :: UI/Options.lua - the options window and the minimap button (0.9.0: every setting used to
   be a slash command only; the family has had both since September).
 
-  The window is BiSTheme's shared kit (Libs\BiSTheme\Options.lua), in two columns the way BiS Healing
+  The window is BiSTheme's shared kit (Libs\BiSKit\Options.lua), in two columns the way BiS Healing
   builds them (its UI/options.lua): each column built as the kit builds it, then each row pinned into its
   column. 25% bigger, as Healing's - the kit's 8 pt is hard to read. The button is BiSTheme's shared
-  minimap button (Libs\BiSTheme\Minimap.lua): left-click the journal, right-click this window (again: closes it).
-  Since 1.0 the game's own options also have a BiS> Memories page (Libs\BiSTheme\Settings.lua): since 8 Nov 2026 the
+  minimap button (Libs\BiSKit\Minimap.lua): left-click the journal, right-click this window (again: closes it).
+  Since 1.0 the game's own options also have a BiS> Memories page (Libs\BiSKit\Settings.lua): since 8 Nov 2026 the
   kit's dashboard (CFG.Pages), drawn from this window's very same rows - the window itself is never held inside it.
 ]]
 local ADDON, ns = ...
@@ -111,7 +111,7 @@ function CFG.Build()
   if CFG.built then return CFG.frame end
   local T = BiSTheme
   if not (T and T.Options) then
-    ns.Print("Libs\\BiSTheme\\Options.lua did not load - reinstall the addon")
+    ns.Print("Libs\\BiSKit\\Options.lua did not load - reinstall the addon")
     return nil
   end
   CFG.built = true

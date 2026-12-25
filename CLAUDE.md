@@ -145,8 +145,8 @@ Read ../_bisdev/CLAUDE.md first.
   (Memories.lua) = 0.10.1's values, written once into an EXISTING save by `ns.Forever10` (Init.lua, before `db()`;
   stamp `forever10`). A per-character mirror alone counts as existing. A setting added AFTER 1.0 goes in `ns.ADDED`
   ({ stamp, values }) and is written into every save, new and existing, once (`ns.WriteAdded`, right after Forever10).
-- `Libs/`: embedded `BiSTheme/Console.lua`, `Options.lua`, `Minimap.lua`, `Settings.lua` and `LibBiSComm-1.0` — copies, see
-  `../_bisdev/CLAUDE.md`. Since 0.9.0 also `LibStub`, `CallbackHandler-1.0`, `HereBeDragons` (BSD), BiS
+- `Libs/BiSKit/`: THE ONE LIBRARY (25 Dec 2026), parts look, minimap, talk; written by `../BiSTheme/dev/kit.py put BiSMemories`,
+  never by hand. The phone is BiS>OS's, not in here. Since 0.9.0 also in `Libs/`: `LibStub`, `CallbackHandler-1.0`, `HereBeDragons` (BSD), BiS
   Tools' copies byte for byte - `Libs/THIRD-PARTY.txt`. The suites compile HereBeDragons, never run it.
 - `dev/tests.lua`: headless suite on `dev/kit.lua` (Nebbinator's strict harness, verbatim). Loads the TOC's
   files in order, fails on any global not in `ALLOWED`. `dev/theme.lua`: the palette law.

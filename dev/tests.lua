@@ -117,18 +117,17 @@ H.ok(type(_G.BiSMemoriesDB) == "table" and _G.BiSMemoriesDB.comm == true, "Saved
 H.ok(NS.firstRun == "new" and _G.BiSMemoriesDB.sound == false, "the suite's first login is a new install, quiet")
 for k, v in pairs(NS.WAS) do _G.BiSMemoriesDB[k] = v end
 
-H.section("embedded libs are canon (drift fences)")
+H.section("the one library")
 H.eq(_G.LibBiSComm.MINOR, 22, "LibBiSComm minor 22")
-local function listed(rel) for _, f in ipairs(FILES) do if f == rel then return true end end return false end
-H.ok(listed("Libs/BiSTheme/Console.lua"), "TOC lists the Console embed")
-H.ok(listed("Libs/LibBiSComm-1.0/LibBiSComm-1.0.lua"), "TOC lists the comm embed")
-do
-    local canon = bytes((os.getenv("BISTHEME") or (ROOT .. "/../BiSTheme")) .. "/Console.lua")
-    if canon then H.ok(bytes(ROOT .. "/Libs/BiSTheme/Console.lua") == canon, "Console.lua byte-identical to canon")
-    else H.say("  (note) no canon BiSTheme beside the checkout - bytes fence skipped") end
-    local lib = bytes((os.getenv("BISDEV") or (ROOT .. "/../_bisdev")) .. "/LibBiSComm-1.0/LibBiSComm-1.0.lua")
-    if lib then H.ok(bytes(ROOT .. "/Libs/LibBiSComm-1.0/LibBiSComm-1.0.lua") == lib, "LibBiSComm byte-identical to _bisdev")
-    else H.say("  (note) no _bisdev beside the checkout - lib bytes fence skipped") end
+do   -- THE ONE LIBRARY (BiSKit): its bytes are kit.py's to check (check.sh and the release ask it); here only that the TOC loads it, once, in order
+    local at = {}
+    for i, f in ipairs(FILES) do at[f] = i end
+    for _, name in ipairs({ "Console", "Options", "Minimap", "Settings", "LibBiSComm-1.0" }) do
+        H.ok(at["Libs/BiSKit/" .. name .. ".lua"], "the TOC loads the library's " .. name)
+        H.ok(not at["Libs/BiSTheme/" .. name .. ".lua"] and not at["Libs/LibBiSComm-1.0/" .. name .. ".lua"], "and not its old copy: " .. name)
+    end
+    H.ok(at["Libs/BiSKit/Console.lua"] < at["Libs/BiSKit/Options.lua"], "the prompt before the options")
+    H.ok(at["Libs/BiSKit/LibBiSComm-1.0.lua"] < at["Core/Init.lua"], "the library before our own files")
 end
 
 H.section("the shared BiS channel")
@@ -4433,9 +4432,10 @@ end)()
   H.section("22 Nov: Memories on the phone")
   local A, M, J = NS.DeckApp, NS.M, NS.J
   H.ok(A and A.handle == nil, "no phone at login: the app stays out of the way")
-  local defs, opened, dirty = {}, nil, 0
+  local defs, opened, dirty, handed = {}, nil, 0, nil
   local keepT, keepDB, keepTime, keepGroup = _G.BiSTheme.Deck, _G.BiSMemoriesDB.log, _G.time, _G.IsInGroup
   _G.BiSTheme.Deck = { Register = function(d) d.id = d.owner .. ":" .. d.key defs[d.id] = d return { Dirty = function() dirty = dirty + 1 end } end,
+    SettingsFrom = function(owner, fn) handed = owner == "BiSMemories" and fn() end,
     Open = function(id) opened = id return true end, ClassPic = function(c) return c and "sheet", c and { 0, 0.25, 0, 0.25 } end }
   H.ok(A.Register() == true and A.Register() == false, "with the phone: it registers, once")
   local def = defs["BiSMemories:memories"]
@@ -4452,7 +4452,7 @@ end)()
   book.bosses = { ["Princess Theradras"] = { kills = 2, best = 83, first = T - 60 }, Noxxion = { kills = 1, best = 32, first = T - 200 } }
   -- LATEST
   local r = p.rows(1)
-  H.ok(#r == 2 and r[1].text == "Princess Theradras" and r[1].tint == "gold" and r[1].right == "Boss" and r[1].sub:find("Maraudon", 1, true), "LATEST: the newest first, share cards left out, in its colour", r[1] and r[1].text)
+  H.ok(#r == 2 and r[1].text == "Princess Theradras" and r[1].tint == "gold" and r[1].right == os.date("%d %b", T - 60) and r[1].sub == "First kill, Maraudon", "LATEST: the newest first, share cards left out, in its colour", r[1] and r[1].text)
   H.ok(r[2].text == "Level 48" and r[2].pic == "sheet" and r[2].coords and r[2].tint == "good", "a level up: your class's circle")
   local h = p.hero(1)
   H.ok(h and h.creature == 12201 and h.big == "Princess Theradras", "the latest's creature in 3D on top")
@@ -4463,15 +4463,56 @@ end)()
   local function find(words) for _, x in ipairs(p.rows(1)) do if x.text == words then return x end end end
   H.ok(p.title() == "Princess Theradras" and m[1].text == "Back" and find("Mossy Paw") and find("Gemshard Heart"), "a memory opens: where, with whom, what dropped")
   H.ok(p.boxes(1)[1][1] == "TOOK" and p.boxes(1)[1][2] == "1:23", "how long the fight took", p.boxes(1)[1][2])
-  H.ok(p.big(1).word == "SHARE CARD" and p.keys(1)[1].word == "POP OUT", "SHARE CARD, and POP OUT for the journal")
+  H.ok(p.big(1).word == "SHARE CARD" and p.keys(1)[1].word == "JOURNAL", "SHARE CARD, and the JOURNAL (the phone has a POP OUT of its own)")
+  H.ok(p.kicker() == "Boss" and p.boxes(1)[2][1] == "LEVEL" and find("Maraudon"), "its page: the zone")
   m[1].act.fn()
   H.ok(p.title() == "Memories", "Back: the list")
   -- BESTS
   local b = p.rows(2)
   H.ok(#b == 2 and b[1].text == "Noxxion" and b[1].right == "0:32" and b[1].tint == "gold" and b[2].sub:find("2 kills", 1, true), "BESTS: the fastest first", b[1] and b[1].text)
   H.ok(p.boxes(2)[1][2] == 2 and p.boxes(2)[2][2] == "0:32", "its boxes")
+  -- A NAME, ONE WORD, A LINE IN PARTS (25 Dec: the probe on the real phone found LATEST cut and the YEAR's sentences over each other)
+  local keepLog, keepClock = _G.BiSMemoriesDB.log, T
+  T = os.time({ year = tonumber(os.date("%Y")), month = 6, day = 15, hour = 12 })      -- (the year page is about the PC's own year)
+  local log = {
+    { at = T - 10, reason = "boss", detail = "Lord Serpentis - fastest yet, 0:06", zone = "Wailing Caverns - Screaming Gully", level = 60 },
+    { at = T - 20, reason = "first", detail = "learned to ride - Kodo Riding", zone = "Orgrimmar - Valley of Strength" },
+    { at = T - 30, reason = "gamba", detail = "won 50g from Mossy - your biggest yet", zone = "Orgrimmar" },
+    { at = T - 40, reason = "levelup", detail = "level 60", level = 60, zone = " - nowhere" },
+    { at = T - 40 - 58860, reason = "levelup", detail = "level 59", level = 59 } }
+  for i = 1, 97 do log[#log + 1] = { at = T - 100000 - i, reason = "boss", detail = "first kill: Boss " .. i, zone = "Blackrock Spire - Hall of Blackhand" } end
+  _G.BiSMemoriesDB.log = log
+  r = p.rows(1)
+  H.ok(r[1].text == "Lord Serpentis" and r[1].sub == "Fastest yet, 0:06, Wailing Caverns" and #r[1].bits == 2 and r[1].right == os.date("%d %b", T - 10),
+    "LATEST: the name alone, the day right, what it was under it, the zone without its corner", r[1].text .. " / " .. r[1].sub)
+  H.ok(r[6].text == "Boss 1" and r[6].sub == "First kill, Blackrock Spire", "a first kill says so in its line", r[6].sub)
+  H.ok(r[4].text == "Level 60" and r[4].sub == " - nowhere" and r[5].sub == nil, "a place with no zone in it stands as it is; a level says its kind itself", r[4].sub)
+  H.ok(r[2].text == "Learned to ride" and r[2].sub == "First, Kodo Riding, Orgrimmar" and r[3].text == "Won 50g" and r[3].sub == "Gamba, from Mossy, Orgrimmar", "the others: their kind, the rest of the note, the zone", r[2].sub .. " / " .. r[3].sub)
+  _G.BiSMemoriesDB.log = { { at = T, reason = "zone", detail = "Moonglade", zone = "Moonglade - Nighthaven" }, { at = T, reason = "group", detail = "a group photo - called by Mossy", zone = "Orgrimmar" },
+    { at = T, reason = "death", detail = "killed by your rival Mossy", zone = "Tanaris" }, { at = T, reason = "candid" } }
+  local r2 = p.rows(1)
+  H.ok(r2[1].sub == "New place" and r2[2].text == "A group photo" and r2[2].sub == "Called by Mossy, Orgrimmar" and r2[3].text == "Killed by Mossy" and r2[3].sub == "Death, your rival, Tanaris"
+    and r2[4].text == "Candid" and r2[4].sub == nil, "nothing said twice in a row", r2[1].sub .. " / " .. r2[2].sub .. " / " .. r2[3].sub)
+  _G.BiSMemoriesDB.log = log
+  r[1].act.fn()
+  H.ok(p.title() == "Lord Serpentis" and find("Wailing Caverns").sub == "Screaming Gully" and find("Fastest yet, 0:06") and find("WHERE").right == os.date("%H:%M", T - 10), "its page has the corner and the rest of it")
+  p.rows(1)[1].act.fn()
+  H.ok(p.kicker() == nil, "the list: how many this year is said once, in its box")
+  local y = p.rows(3)
+  H.ok(y[1].text == "Levels" and y[1].right == "59 to 60" and y[1].sub == "about 16 h 21 min each", "YEAR: the levels, and how fast", tostring(y[1].right) .. " / " .. tostring(y[1].sub))
+  H.ok(y[2].text == "At the gamba table" and y[2].dots and y[3].head and y[4].text == "Learned to ride - Kodo Riding" and y[5].text == "FIRST KILLS" and y[6].text == "Boss 1", "then the table, the firsts, the first kills")
+  H.ok(#y == 5 + A.YEAR_MOST + 1 and y[#y].text == "and 67 more", "a long year: the newest of them, and how many more", #y)
+  for _, x in ipairs(y) do
+    H.ok(#x.text <= 34 and not x.text:find(", ", 1, true), "never a sentence in a row: " .. x.text)
+    for _, b3 in ipairs(p.boxes(3)) do H.ok(x.right ~= tostring(b3[2]), "and never what a box says already: " .. b3[1]) end
+  end
+  _G.BiSMemoriesDB.log = {}
+  H.ok(#p.rows(3) == 0, "an empty year: no rows")
+  _G.BiSMemoriesDB.log, T = keepLog, keepClock
+  H.ok(p.keys(3)[1] == nil and p.big(3).word == "THE YEAR PAGE", "YEAR: one door to the journal")
   -- YEAR, SETTINGS
   H.ok(pcall(p.rows, 3) and pcall(p.boxes, 3), "YEAR: no error")
+  H.ok(p.settings == "BiSMemories:memories" and p.setTab and handed and handed[1].key == "memories" and handed[1].app() == def.id and #handed[1].rows() == #p.rows(4), "its settings stand behind the phone's own SETTINGS")
   local s4 = p.rows(4)
   local lv
   for _, x in ipairs(s4) do if x.text == "Level ups" then lv = x end end

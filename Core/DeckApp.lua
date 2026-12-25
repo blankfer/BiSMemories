@@ -1,7 +1,7 @@
 --[[ BiSMemories :: Core/DeckApp.lua - MEMORIES ON THE PHONE (22 Nov 2026).
 
   Arn, 22 Nov: "start memories" - the mock's plan (https://claude.ai/artifact/HZHvD2uqp3iG6bpPQTwREu). The phone is BiSTheme's deck
-  (it comes with BiS Tools): an app hands in DATA, never a frame. Without it nothing here runs. Everything is read from the album's
+  (it comes with BiS>OS): an app hands in DATA, never a frame. Without it nothing here runs. Everything is read from the album's
   own notes (M.Log through J.Entries - this character's, share cards left out), the character's book (M.Char) and the year
   (M.Summary); the presses are the journal's own: a picture now (M.Shoot "manual"), the group photo (M.GroupPhoto), a share card
   (ns.Share.Take), the journal at a memory (J.Select + J.Show). The game cannot show its own screenshots: the picture itself stays
@@ -10,8 +10,12 @@
    LATEST    the newest first, the creature of the latest in 3D on top; a memory opens to its page (where, with whom, what you
              wore, what dropped) with SHARE CARD
    BESTS     every boss of this character: its fastest kill, how many, when first
-   YEAR      this year in numbers and lines
-   SETTINGS  the options window's own switches, and the doors to the journal and the lounge
+   YEAR      this year: the numbers in the boxes, under them what a number cannot say (how fast the levels came, whose first kills)
+   SETTINGS  the options window's own switches, and the doors to the journal and the lounge: behind the word at the phone's foot
+             (D.SettingsFrom), the last tab only in a window pulled out
+
+  WORDS THAT FIT (25 Dec 2026, the probe on Arn's phone: LATEST ended in "...", the YEAR's sentences lay over each other): a row is a
+  name, one word right, a line under it in parts (`bits`, the first stay longest). A sentence never goes in a row.
 
   THE CARD: NEW MEMORY for two minutes after one is taken (LOOK, SHARE CARD).
 ]]
@@ -20,6 +24,7 @@ local A = {}
 ns.DeckApp = A
 local ID = ADDON .. ":memories"
 A.NEW_FOR = 120                         -- seconds a fresh memory has its card
+A.YEAR_MOST = 30                       -- names in a list of the YEAR page, the newest first; the year page of the journal has them all
 A.GEAR_SLOTS = { 1, 3, 5, 7, 10, 16, 17, 18 }   -- head, shoulders, chest, legs, hands, the weapons: what a model shows most
 
 local function plain(v)
@@ -67,14 +72,25 @@ local function picOf(e)
     return nil
 end
 local function M_Word(e) local M = ns.M return M and M.Word(e.reason) or tostring(e.reason or "") end
+--- Its name, and what the note says after it ("Lord Serpentis - fastest yet, 0:06"), nil = nothing.
 local function title(e)
-    local d = tostring(e.detail or ""):gsub("^first kill: ", "")
     if e.reason == "levelup" and type(e.level) == "number" then return "Level " .. e.level end
-    return d ~= "" and cap(d) or M_Word(e)
+    local d, n = tostring(e.detail or ""):gsub("^first kill: ", "")
+    local rival = d:match("^killed by your rival (.+)$")
+    if rival then return "Killed by " .. rival, "your rival" end
+    local won, loser = d:match("^(won %d+g) from (.-) %- ")
+    if won then return cap(won), "from " .. loser end
+    local name, more = d:match("^(.-) %- (.+)$")
+    if not name or name == "" then name, more = d, nil end
+    return name ~= "" and cap(name) or M_Word(e), more or n > 0 and "first kill" or nil
 end
+--- The zone, and the part of it (the notes keep "Orgrimmar - Valley of Strength").
 local function where(e)
     local z = tostring(e.zone or "")
-    return z ~= "" and z or nil
+    if z == "" then return nil end
+    local big, part = z:match("^(.-) %- (.+)$")
+    if not big or big == "" then return z end
+    return big, part ~= big and part or nil
 end
 
 -- one memory's page
@@ -93,8 +109,11 @@ local QUALITY = { [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "gold" }
 
 local function memoryRows(e)
     local out = { { mark = "<", text = "Back", act = { word = "back", peek = true, fn = function() pick = nil end } } }
-    out[#out + 1] = { head = true, text = "WHERE", right = day(e.at) .. " " .. clock(e.at) }
-    out[#out + 1] = { mark = "-", text = where(e) or "somewhere", sub = M_Word(e) }
+    out[#out + 1] = { head = true, text = "WHERE", right = clock(e.at) }
+    local zone, part = where(e)
+    out[#out + 1] = { mark = "-", text = zone or "somewhere", sub = part }
+    local _, more = title(e)
+    if more then out[#out + 1] = { mark = "-", text = cap(more), tint = A.TINT[e.reason or ""] } end
     local with = type(e.with) == "table" and e.with or {}
     out[#out + 1] = { head = true, text = "WITH", right = #with > 0 and tostring(#with) or "" }
     if #with == 0 then out[#out + 1] = { mark = "-", text = "alone", done = true } end
@@ -136,11 +155,15 @@ local function latestRows()
     for i, e in ipairs(entries()) do
         if i > 40 then break end
         local pic, co = picOf(e)
-        local bits = {}
-        if where(e) then bits[#bits + 1] = where(e) end
-        bits[#bits + 1] = day(e.at)
-        out[#out + 1] = { pic = pic, coords = co, text = title(e), tint = A.TINT[e.reason or ""], sub = table.concat(bits, ", "),
-            right = M_Word(e), ink = A.TINT[e.reason or ""] or "ink2", act = { word = "open", peek = true, fn = function() open(e) end } }
+        local name, more = title(e)
+        local kind, bits = M_Word(e), {}
+        -- (its kind in words, unless the name or the rest of the note says it: "Level 60", "first kill")
+        if e.reason ~= "levelup" and not name:lower():find(kind:lower(), 1, true) and not (more and e.reason == "boss") then bits[1] = kind end
+        if more then bits[#bits + 1] = #bits == 0 and cap(more) or more end
+        local zone = where(e)
+        if zone ~= name then bits[#bits + 1] = zone end
+        out[#out + 1] = { pic = pic, coords = co, text = name, tint = A.TINT[e.reason or ""], sub = #bits > 0 and table.concat(bits, ", ") or nil, bits = bits,
+            right = day(e.at), act = { word = "open", peek = true, fn = function() open(e) end } }
     end
     return out
 end
@@ -186,9 +209,19 @@ local function yearRows()
     local M, s = ns.M, year()
     if not s then return {} end
     local out = {}
-    for i, line in ipairs(M.SummaryLines(s)) do
-        if i > 1 then out[#out + 1] = { mark = "-", text = cap(line) } end
+    local function list(head, names, tint)
+        if #names == 0 then return end
+        out[#out + 1] = { head = true, text = head, right = "" }
+        for i = 1, math.min(#names, A.YEAR_MOST) do out[#out + 1] = { mark = "-", text = cap(names[i]), tint = tint } end
+        if #names > A.YEAR_MOST then out[#out + 1] = { text = "and " .. (#names - A.YEAR_MOST) .. " more", done = true } end
     end
+    if s.levels then
+        out[#out + 1] = { text = "Levels", right = s.levels.from == s.levels.to and tostring(s.levels.to) or (s.levels.from .. " to " .. s.levels.to), ink = "good",
+            sub = s.perLevel and ("about " .. M.Span(s.perLevel) .. " each") or nil }
+    end
+    if s.gamba then out[#out + 1] = { text = "At the gamba table", sub = s.gamba, dots = true } end
+    list("FOR THE FIRST TIME", s.firsts, "accent")
+    list("FIRST KILLS", s.bosses, "gold")
     return out
 end
 local function yearBoxes()
@@ -219,9 +252,10 @@ local function settingRows()
     return out
 end
 
---- The journal on the screen (at this memory), and the phone steps back home: free for another app.
-local function popOut(e)
-    return { word = "POP OUT", peek = true, tip = "The journal on your screen", fn = function()
+--- The journal on the screen (at this memory), and the phone steps back home: free for another app. (It said POP OUT: the phone's own
+--- key of that name stands on the same page and is something else.)
+local function journal(e)
+    return { word = "JOURNAL", peek = true, tip = "The journal on your screen", fn = function()
         local J = ns.J
         if J then if e then J.Select(e) end J.Show() end
         local D = Deck()
@@ -244,7 +278,7 @@ function A.CardLines()
     if not e then return nil end
     local with = type(e.with) == "table" and #e.with or 0
     return { A.Fresh() and "NEW MEMORY" or "MEMORIES", "", title(e), A.Fresh() and "now" or day(e.at), "gold", hot = A.Fresh() ~= nil,
-        list = { { "Where", where(e) or "-" }, { "With", with > 0 and (with .. "") or "alone" } } }
+        list = { { "Where", (where(e)) or "-" }, { "With", with > 0 and (with .. "") or "alone" } } }
 end
 function A.CardButtons()
     local e = A.Fresh() or entries()[1]
@@ -266,17 +300,14 @@ function A.Register()
         page = {
             tour = { { text = "Your memories, the newest first. Press one: where, with whom, what you wore, what dropped.", note = "The picture itself is in the album page." },
                 { text = "TAKE ONE NOW is a picture this second. SHARE CARD makes one to post." } },
-            title = function() return pick and title(pick) or "Memories" end,
-            kicker = function()
-                if pick then return M_Word(pick) end
-                local s = year()
-                return s and (s.total .. " this year") or "memories"
-            end,
+            title = function() return pick and (title(pick)) or "Memories" end,
+            kicker = function() return pick and M_Word(pick) or nil end,      -- (how many this year: the first box says it)
+            settings = ADDON .. ":memories", setTab = D.SettingsFrom and true or nil,
             tabs = function() return { TABS[1], TABS[2], TABS[3], "SETTINGS" } end,
             hero = function(tab)
                 local e = pick or (tab == 1 and entries()[1]) or nil
                 if not (e and (e.npc or e.display)) then return nil end
-                return { art = "model", creature = e.npc, display = e.display, big = title(e), small = (M_Word(e) .. ", " .. day(e.at)):upper() }
+                return { art = "model", creature = e.npc, display = e.display, big = (title(e)), small = (M_Word(e) .. ", " .. day(e.at)):upper() }
             end,
             boxes = function(tab)
                 if pick then return memoryBoxes(pick) end
@@ -310,14 +341,20 @@ function A.Register()
                 return nil
             end,
             keys = function(tab)
-                if pick then return { popOut(pick) } end
+                if pick then return { journal(pick) } end
                 local out = {}
                 if tab == 1 and ask(IsInGroup) then out[#out + 1] = { word = "GROUP PHOTO", tip = "A countdown for everyone, then the picture", fn = function() if ns.M then ns.M.GroupPhoto() end end } end
-                if tab ~= 4 then out[#out + 1] = popOut(nil) end
+                if tab < 3 then out[#out + 1] = journal(nil) end      -- (the YEAR has its own door)
                 return out
             end,
         },
     }
+    -- its settings behind the word at the phone's foot, like every app's there
+    if D.SettingsFrom then
+        D.SettingsFrom(ADDON, function()
+            return { { key = "memories", name = "Memories", about = "What is worth a picture, and the camera.", app = function() return ID end, rows = settingRows } }
+        end)
+    end
     -- a memory taken: the phone repaints with the journal (M.Keep calls J.Touch)
     local J = ns.J
     if J and type(J.Touch) == "function" and not J.bisDeckHooked then
