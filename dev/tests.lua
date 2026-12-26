@@ -2018,7 +2018,7 @@ end
   end
   fire("PLAYER_LOGIN")
   local b = CFG.button
-  H.ok(b and b.icon and b.icon._texture == "Interface\\Icons\\INV_Misc_Spyglass_03", "the minimap button, the spyglass")
+  H.ok(b and b.icon and b.icon._texture == "Interface\\AddOns\\BiSMemories\\Media\\IconMini", "the minimap button, its device: the headset")
   b:Fire("OnClick", "LeftButton")
   H.ok(J.frame:IsShown(), "a click opens the journal")
   b:Fire("OnClick", "LeftButton")

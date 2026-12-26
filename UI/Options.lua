@@ -191,7 +191,7 @@ function CFG.BuildMinimap()
   if CFG.button then return CFG.button end
   if not (BiSTheme and BiSTheme.Minimap) then return nil end
   CFG.button = BiSTheme.Minimap("BiSMemories", {
-    icon      = "Interface\\Icons\\INV_Misc_Spyglass_03",
+    icon      = "Interface\\AddOns\\BiSMemories\\Media\\IconMini",      -- (this addon's device, 26 Dec 2026: BiSTheme/dev/icons.py)
     label     = "Memories",
     db        = CFG.MinimapDB(),
     onLeft    = function() if ns.J then ns.J.Toggle() end end,
