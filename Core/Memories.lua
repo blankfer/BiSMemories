@@ -485,7 +485,7 @@ function M.Guild()
 end
 
 local function party()
-  local names, classes, roles = {}, {}, {}
+  local names, classes, roles, units = {}, {}, {}, {}
   local n = plain(GetNumGroupMembers and GetNumGroupMembers()) or 0
   local raid = IsInRaid and IsInRaid()
   for i = 1, n do
@@ -502,10 +502,11 @@ local function party()
         local cls = UnitClass and plain(select(2, UnitClass(unit)))
         classes[#names] = type(cls) == "string" and cls or false
         roles[#names] = M.Role(unit, raid and i) or false
+        units[#names] = unit
       end
     end
   end
-  return names, classes, roles
+  return names, classes, roles, units
 end
 M.Party = party
 
@@ -530,13 +531,17 @@ end
 
 --- WHERE ON THE MAP: the client's map and your spot on it, out in the world (inside an instance the
 --- client gives none, and the zone's name is the note).
-function M.Spot()
+--- (`unit`, `on` = somebody of your group, on that map)
+function M.Spot(unit, on)
   local CM = C_Map
   if not (CM and CM.GetBestMapForUnit and CM.GetPlayerMapPosition) then return nil end
-  local okM, map = pcall(CM.GetBestMapForUnit, "player")
-  map = okM and plain(map)
+  local map = on
+  if not map then
+    local okM, best = pcall(CM.GetBestMapForUnit, "player")
+    map = okM and plain(best)
+  end
   if type(map) ~= "number" then return nil end
-  local okP, pos = pcall(CM.GetPlayerMapPosition, map, "player")
+  local okP, pos = pcall(CM.GetPlayerMapPosition, map, unit or "player")
   if not (okP and pos and pos.GetXY) then return nil end
   local okX, x, y = pcall(pos.GetXY, pos)
   if not okX then return nil end
@@ -553,6 +558,54 @@ function M.NpcOf(guid)
   local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
   if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
   return nil
+end
+
+--- STAGE DIRECTIONS (23 Dec 2026). Arn: "i want to replay a memory with the information that we have ... it'll show their little guy
+--- walking up to the quest giver to turn in", and later stand on that spot and watch it there. None of that is built; this only keeps
+--- what a replay needs and nobody can fill in afterwards. entry.stage, every part missing when the client does not say:
+---   v = 1; face = which way you looked (radians, 0 = north, + = left; the client gives none in a dungeon); inst = the dungeon's map id;
+---   sex (2 man, 3 woman), form (shapeshift slot), mount = true, hour = the game's clock;
+---   who, whoName = the creature you were dealing with (the quest giver's window, else your target): npc id and name;
+---   cast = one per name in entry.with: { r = race, s = sex, x, y = where they stood on entry.map (out in the world only) }.
+--- Read once, at the shot. `units` = party()'s fourth answer.
+function M.Stage(units, map)
+  local function ask(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if ok then return plain(a), plain(b) end
+  end
+  local s = { v = 1 }
+  local face = ask(GetPlayerFacing)
+  if type(face) == "number" then s.face = math.floor(face * 100 + 0.5) / 100 end
+  if GetInstanceInfo and ask(IsInInstance) == true then
+    local ok, _, _, _, _, _, _, _, id = pcall(GetInstanceInfo)
+    id = ok and plain(id)
+    if type(id) == "number" then s.inst = id end
+  end
+  s.sex = tonumber((ask(UnitSex, "player")))
+  local form = tonumber((ask(GetShapeshiftForm)))
+  if form and form > 0 then s.form = form end
+  if ask(IsMounted) == true then s.mount = true end
+  s.hour = tonumber((ask(GetGameTime)))
+  for _, unit in ipairs({ "npc", "target" }) do
+    local id = M.NpcOf((ask(UnitGUID, unit)))
+    if id then
+      local name = ask(UnitName, unit)
+      s.who, s.whoName = id, type(name) == "string" and name or nil
+      break
+    end
+  end
+  for i, unit in ipairs(units or {}) do
+    local _, race = ask(UnitRace, unit)
+    local c = { r = type(race) == "string" and race or nil, s = tonumber((ask(UnitSex, unit))) }
+    if map then
+      local _, x, y = M.Spot(unit, map)
+      c.x, c.y = x, y
+    end
+    s.cast = s.cast or {}
+    s.cast[i] = c
+  end
+  return s
 end
 
 --- CLEAN SHOTS (Arn's yes, 21 Oct review): the interface out of the picture for the instant of the shot,
@@ -802,7 +855,7 @@ function M.Shoot(reason, detail, from, extra)
   local class, race
   if UnitClass then class = select(2, UnitClass("player")) end
   if UnitRace then race = select(2, UnitRace("player")) end
-  local with, withClass, withRole = party()
+  local with, withClass, withRole, units = party()
   local anyRole = false
   for _, r in pairs(withRole) do if r then anyRole = true end end
   local entry = {
@@ -823,6 +876,8 @@ function M.Shoot(reason, detail, from, extra)
     gear = M.Gear(),
   }
   entry.map, entry.x, entry.y = M.Spot()
+  local okS, stage = pcall(M.Stage, units, entry.map)
+  entry.stage = okS and stage or nil                      -- (never in the way of a picture)
   -- `keepUI` (8 Nov 2026, BiS Shell's ADVENT.EXE through API.lua): this picture keeps the interface in - the game is
   -- ON the interface, and a clean shot photographed the world behind it. For the shot only, never on the note.
   local keepUI = type(extra) == "table" and extra.keepUI == true

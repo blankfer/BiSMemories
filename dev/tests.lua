@@ -99,7 +99,7 @@ H.eq(NS.VERSION, TOC_VERSION, "version is the TOC's")
 -- THE API BEFORE LOGIN: the files are loaded, the saved notes are not. Every call answers, none throws.
 do
   local A = _G.BiSMemoriesAPI
-  H.ok(type(A) == "table" and A.major == 1 and A.version == 5, "BiSMemoriesAPI is there, major 1, version 5")
+  H.ok(type(A) == "table" and A.major == 1 and A.version == 6, "BiSMemoriesAPI is there, major 1, version 6")
   for _, call in ipairs({
     { "Ready", {} }, { "Memories", {} }, { "Latest", {} }, { "Kinds", {} }, { "TakeMemory", { "too early" } },
     { "ShareCard", { "BiSGuild", { title = "too early" } } }, { "ShareMemory", { "BiSGuild", 1 } },
@@ -117,18 +117,17 @@ H.ok(type(_G.BiSMemoriesDB) == "table" and _G.BiSMemoriesDB.comm == true, "Saved
 H.ok(NS.firstRun == "new" and _G.BiSMemoriesDB.sound == false, "the suite's first login is a new install, quiet")
 for k, v in pairs(NS.WAS) do _G.BiSMemoriesDB[k] = v end
 
-H.section("embedded libs are canon (drift fences)")
+H.section("the one library")
 H.eq(_G.LibBiSComm.MINOR, 22, "LibBiSComm minor 22")
-local function listed(rel) for _, f in ipairs(FILES) do if f == rel then return true end end return false end
-H.ok(listed("Libs/BiSTheme/Console.lua"), "TOC lists the Console embed")
-H.ok(listed("Libs/LibBiSComm-1.0/LibBiSComm-1.0.lua"), "TOC lists the comm embed")
-do
-    local canon = bytes((os.getenv("BISTHEME") or (ROOT .. "/../BiSTheme")) .. "/Console.lua")
-    if canon then H.ok(bytes(ROOT .. "/Libs/BiSTheme/Console.lua") == canon, "Console.lua byte-identical to canon")
-    else H.say("  (note) no canon BiSTheme beside the checkout - bytes fence skipped") end
-    local lib = bytes((os.getenv("BISDEV") or (ROOT .. "/../_bisdev")) .. "/LibBiSComm-1.0/LibBiSComm-1.0.lua")
-    if lib then H.ok(bytes(ROOT .. "/Libs/LibBiSComm-1.0/LibBiSComm-1.0.lua") == lib, "LibBiSComm byte-identical to _bisdev")
-    else H.say("  (note) no _bisdev beside the checkout - lib bytes fence skipped") end
+do   -- THE ONE LIBRARY (BiSKit): its bytes are kit.py's to check (check.sh and the release ask it); here only that the TOC loads it, once, in order
+    local at = {}
+    for i, f in ipairs(FILES) do at[f] = i end
+    for _, name in ipairs({ "Console", "Options", "Minimap", "Settings", "LibBiSComm-1.0" }) do
+        H.ok(at["Libs/BiSKit/" .. name .. ".lua"], "the TOC loads the library's " .. name)
+        H.ok(not at["Libs/BiSTheme/" .. name .. ".lua"] and not at["Libs/LibBiSComm-1.0/" .. name .. ".lua"], "and not its old copy: " .. name)
+    end
+    H.ok(at["Libs/BiSKit/Console.lua"] < at["Libs/BiSKit/Options.lua"], "the prompt before the options")
+    H.ok(at["Libs/BiSKit/LibBiSComm-1.0.lua"] < at["Core/Init.lua"], "the library before our own files")
 end
 
 H.section("the shared BiS channel")
@@ -1396,6 +1395,72 @@ end
   H.ok(e.map == 1413 and e.x == 0.5123 and e.y == 0.3, "and where on the map", tostring(e.x))
   H.ok(type(e.gear) == "table" and e.gear[16] == 17182, "and what you wore (the item ids)")
   H.ok(M.Word("levelup") == "Level up" and M.Word("manual") == "By hand", "the kinds in plain words")
+
+  -- STAGE DIRECTIONS (23 Dec 2026): what a replay will need and nobody can fill in later
+  do
+    H.ok(type(e.stage) == "table" and e.stage.v == 1 and e.stage.face == nil and e.stage.cast == nil, "a client that says nothing more: a stage all the same, nothing made up")
+    local names = { "GetPlayerFacing", "UnitSex", "GetShapeshiftForm", "IsMounted", "GetGameTime", "UnitGUID", "UnitName", "UnitRace", "UnitExists", "GetNumGroupMembers", "GetUnitName",
+      "IsInInstance", "GetInstanceInfo", "C_Map", "issecretvalue", "IsInRaid", "UnitIsUnit" }
+    local was = {}
+    for _, n in ipairs(names) do was[n] = rawget(_G, n) end
+    _G.GetPlayerFacing = function() return 1.23456 end
+    _G.UnitSex = function(u) return u == "player" and 3 or 2 end
+    _G.GetShapeshiftForm = function() return 0 end
+    _G.IsMounted = function() return true end
+    _G.GetGameTime = function() return 21, 5 end
+    _G.IsInRaid = function() return false end
+    _G.UnitIsUnit = function() return false end
+    _G.GetNumGroupMembers = function() return 2 end
+    _G.UnitExists = function(u) return u == "party1" or u == "party2" or u == "player" end
+    _G.GetUnitName = function(u) return u == "party1" and "Oakmoss Reed" or "Fern Hollow" end
+    _G.UnitRace = function(u) if u == "party1" then return "Night Elf", "NightElf" end return "Tauren", "Tauren" end
+    _G.UnitGUID = function(u) if u == "npc" then return "Creature-0-1-2-3-3057-0001ABCDEF" end return u == "target" and "Creature-0-1-2-3-99-0001ABCDEF" or nil end
+    _G.UnitName = function(u) return u == "npc" and "Cairne" or u == "player" and "Kumlust" or "Someone" end
+    _G.IsInInstance = function() return false, "none" end
+    _G.C_Map = { GetBestMapForUnit = function() return 1456 end,
+      GetPlayerMapPosition = function(_, u) return { GetXY = function() if u == "party2" then return 0, 0 end return u == "party1" and 0.61 or 0.6, 0.5 end } end }
+    wipe()
+    local s = M.Shoot("manual", "a turn-in").stage
+    H.ok(s.face == 1.23 and s.sex == 3 and s.form == nil and s.mount == true and s.hour == 21 and s.inst == nil, "how you stood: facing, sex, mounted, the hour", tostring(s.face))
+    H.ok(s.who == 3057 and s.whoName == "Cairne", "the quest giver's window before your target", tostring(s.who))
+    H.ok(#s.cast == 2 and s.cast[1].r == "NightElf" and s.cast[1].s == 2 and s.cast[1].x == 0.61 and s.cast[1].y == 0.5 and s.cast[2].r == "Tauren" and s.cast[2].x == nil, "your group: race, sex, and where they stood when the map knows")
+    H.ok(#log[1].with == 2 and log[1].with[1] == "Oakmoss Reed", "one of the cast per name")
+    -- in a dungeon: no facing, no map; the dungeon's id instead
+    _G.GetPlayerFacing = function() return nil end
+    _G.IsInInstance = function() return true, "party" end
+    _G.GetInstanceInfo = function() return "Scholomance", "party", 1, "", 5, 0, false, 289 end
+    _G.C_Map = { GetBestMapForUnit = function() return nil end, GetPlayerMapPosition = function() return nil end }
+    _G.UnitGUID = function(u) return u == "target" and "Creature-0-1-2-3-11622-0001ABCDEF" or nil end
+    _G.GetShapeshiftForm = function() return 2 end
+    _G.IsMounted = function() return false end
+    wipe()
+    s = M.Shoot("manual", "inside").stage
+    H.ok(s.inst == 289 and s.face == nil and s.cast[1].x == nil and s.who == 11622 and s.form == 2 and s.mount == nil, "in a dungeon: its id, your target, no place made up", tostring(s.inst))
+    -- hidden answers, and a client that breaks: the picture is taken all the same
+    _G.issecretvalue = function(v) return v == 289 or v == "NightElf" or type(v) == "string" and v:find("^Creature") ~= nil end
+    wipe()
+    s = M.Shoot("manual", "hidden").stage
+    H.ok(s.inst == nil and s.who == nil and s.cast[1].r == nil, "a hidden answer is left out")
+    _G.issecretvalue = was.issecretvalue
+    for _, n in ipairs({ "GetPlayerFacing", "UnitSex", "GetShapeshiftForm", "IsMounted", "GetGameTime", "GetInstanceInfo" }) do _G[n] = function() error("no") end end
+    wipe()
+    local e2 = M.Shoot("manual", "broken")
+    H.ok(e2 and e2.stage and e2.stage.v == 1 and e2.stage.sex == nil, "calls that fail: the memory is kept")
+    local real = M.Stage
+    M.Stage = function() error("no") end
+    wipe()
+    e2 = M.Shoot("manual", "no stage")
+    H.ok(e2 and e2.stage == nil and e2.detail == "no stage", "no stage at all: still a memory")
+    M.Stage = real
+    -- the API's copy is a copy
+    _G.GetPlayerFacing = function() return 2 end
+    wipe()
+    M.Shoot("manual", "copy")
+    local c = BiSMemoriesAPI.Latest()
+    if c and c.stage then c.stage.face = 9 H.ok(log[1].stage.face == 2, "the API hands out a copy") end
+    for _, n in ipairs(names) do _G[n] = was[n] end
+    wipe()
+  end
 
   -- EACH CHARACTER THEIR OWN PLACES (21 Oct review: an alt never had a first time where the main had been)
   M.Char().zones = {}
@@ -4367,9 +4432,10 @@ end)()
   H.section("22 Nov: Memories on the phone")
   local A, M, J = NS.DeckApp, NS.M, NS.J
   H.ok(A and A.handle == nil, "no phone at login: the app stays out of the way")
-  local defs, opened, dirty = {}, nil, 0
+  local defs, opened, dirty, handed = {}, nil, 0, nil
   local keepT, keepDB, keepTime, keepGroup = _G.BiSTheme.Deck, _G.BiSMemoriesDB.log, _G.time, _G.IsInGroup
   _G.BiSTheme.Deck = { Register = function(d) d.id = d.owner .. ":" .. d.key defs[d.id] = d return { Dirty = function() dirty = dirty + 1 end } end,
+    SettingsFrom = function(owner, fn) handed = owner == "BiSMemories" and fn() end,
     Open = function(id) opened = id return true end, ClassPic = function(c) return c and "sheet", c and { 0, 0.25, 0, 0.25 } end }
   H.ok(A.Register() == true and A.Register() == false, "with the phone: it registers, once")
   local def = defs["BiSMemories:memories"]
@@ -4386,7 +4452,7 @@ end)()
   book.bosses = { ["Princess Theradras"] = { kills = 2, best = 83, first = T - 60 }, Noxxion = { kills = 1, best = 32, first = T - 200 } }
   -- LATEST
   local r = p.rows(1)
-  H.ok(#r == 2 and r[1].text == "Princess Theradras" and r[1].tint == "gold" and r[1].right == "Boss" and r[1].sub:find("Maraudon", 1, true), "LATEST: the newest first, share cards left out, in its colour", r[1] and r[1].text)
+  H.ok(#r == 2 and r[1].text == "Princess Theradras" and r[1].tint == "gold" and r[1].right == os.date("%d %b", T - 60) and r[1].sub == "First kill, Maraudon", "LATEST: the newest first, share cards left out, in its colour", r[1] and r[1].text)
   H.ok(r[2].text == "Level 48" and r[2].pic == "sheet" and r[2].coords and r[2].tint == "good", "a level up: your class's circle")
   local h = p.hero(1)
   H.ok(h and h.creature == 12201 and h.big == "Princess Theradras", "the latest's creature in 3D on top")
@@ -4397,15 +4463,56 @@ end)()
   local function find(words) for _, x in ipairs(p.rows(1)) do if x.text == words then return x end end end
   H.ok(p.title() == "Princess Theradras" and m[1].text == "Back" and find("Mossy Paw") and find("Gemshard Heart"), "a memory opens: where, with whom, what dropped")
   H.ok(p.boxes(1)[1][1] == "TOOK" and p.boxes(1)[1][2] == "1:23", "how long the fight took", p.boxes(1)[1][2])
-  H.ok(p.big(1).word == "SHARE CARD" and p.keys(1)[1].word == "POP OUT", "SHARE CARD, and POP OUT for the journal")
+  H.ok(p.big(1).word == "SHARE CARD" and p.keys(1)[1].word == "JOURNAL", "SHARE CARD, and the JOURNAL (the phone has a POP OUT of its own)")
+  H.ok(p.kicker() == "Boss" and p.boxes(1)[2][1] == "LEVEL" and find("Maraudon"), "its page: the zone")
   m[1].act.fn()
   H.ok(p.title() == "Memories", "Back: the list")
   -- BESTS
   local b = p.rows(2)
   H.ok(#b == 2 and b[1].text == "Noxxion" and b[1].right == "0:32" and b[1].tint == "gold" and b[2].sub:find("2 kills", 1, true), "BESTS: the fastest first", b[1] and b[1].text)
   H.ok(p.boxes(2)[1][2] == 2 and p.boxes(2)[2][2] == "0:32", "its boxes")
+  -- A NAME, ONE WORD, A LINE IN PARTS (25 Dec: the probe on the real phone found LATEST cut and the YEAR's sentences over each other)
+  local keepLog, keepClock = _G.BiSMemoriesDB.log, T
+  T = os.time({ year = tonumber(os.date("%Y")), month = 6, day = 15, hour = 12 })      -- (the year page is about the PC's own year)
+  local log = {
+    { at = T - 10, reason = "boss", detail = "Lord Serpentis - fastest yet, 0:06", zone = "Wailing Caverns - Screaming Gully", level = 60 },
+    { at = T - 20, reason = "first", detail = "learned to ride - Kodo Riding", zone = "Orgrimmar - Valley of Strength" },
+    { at = T - 30, reason = "gamba", detail = "won 50g from Mossy - your biggest yet", zone = "Orgrimmar" },
+    { at = T - 40, reason = "levelup", detail = "level 60", level = 60, zone = " - nowhere" },
+    { at = T - 40 - 58860, reason = "levelup", detail = "level 59", level = 59 } }
+  for i = 1, 97 do log[#log + 1] = { at = T - 100000 - i, reason = "boss", detail = "first kill: Boss " .. i, zone = "Blackrock Spire - Hall of Blackhand" } end
+  _G.BiSMemoriesDB.log = log
+  r = p.rows(1)
+  H.ok(r[1].text == "Lord Serpentis" and r[1].sub == "Fastest yet, 0:06, Wailing Caverns" and #r[1].bits == 2 and r[1].right == os.date("%d %b", T - 10),
+    "LATEST: the name alone, the day right, what it was under it, the zone without its corner", r[1].text .. " / " .. r[1].sub)
+  H.ok(r[6].text == "Boss 1" and r[6].sub == "First kill, Blackrock Spire", "a first kill says so in its line", r[6].sub)
+  H.ok(r[4].text == "Level 60" and r[4].sub == " - nowhere" and r[5].sub == nil, "a place with no zone in it stands as it is; a level says its kind itself", r[4].sub)
+  H.ok(r[2].text == "Learned to ride" and r[2].sub == "First, Kodo Riding, Orgrimmar" and r[3].text == "Won 50g" and r[3].sub == "Gamba, from Mossy, Orgrimmar", "the others: their kind, the rest of the note, the zone", r[2].sub .. " / " .. r[3].sub)
+  _G.BiSMemoriesDB.log = { { at = T, reason = "zone", detail = "Moonglade", zone = "Moonglade - Nighthaven" }, { at = T, reason = "group", detail = "a group photo - called by Mossy", zone = "Orgrimmar" },
+    { at = T, reason = "death", detail = "killed by your rival Mossy", zone = "Tanaris" }, { at = T, reason = "candid" } }
+  local r2 = p.rows(1)
+  H.ok(r2[1].sub == "New place" and r2[2].text == "A group photo" and r2[2].sub == "Called by Mossy, Orgrimmar" and r2[3].text == "Killed by Mossy" and r2[3].sub == "Death, your rival, Tanaris"
+    and r2[4].text == "Candid" and r2[4].sub == nil, "nothing said twice in a row", r2[1].sub .. " / " .. r2[2].sub .. " / " .. r2[3].sub)
+  _G.BiSMemoriesDB.log = log
+  r[1].act.fn()
+  H.ok(p.title() == "Lord Serpentis" and find("Wailing Caverns").sub == "Screaming Gully" and find("Fastest yet, 0:06") and find("WHERE").right == os.date("%H:%M", T - 10), "its page has the corner and the rest of it")
+  p.rows(1)[1].act.fn()
+  H.ok(p.kicker() == nil, "the list: how many this year is said once, in its box")
+  local y = p.rows(3)
+  H.ok(y[1].text == "Levels" and y[1].right == "59 to 60" and y[1].sub == "about 16 h 21 min each", "YEAR: the levels, and how fast", tostring(y[1].right) .. " / " .. tostring(y[1].sub))
+  H.ok(y[2].text == "At the gamba table" and y[2].dots and y[3].head and y[4].text == "Learned to ride - Kodo Riding" and y[5].text == "FIRST KILLS" and y[6].text == "Boss 1", "then the table, the firsts, the first kills")
+  H.ok(#y == 5 + A.YEAR_MOST + 1 and y[#y].text == "and 67 more", "a long year: the newest of them, and how many more", #y)
+  for _, x in ipairs(y) do
+    H.ok(#x.text <= 34 and not x.text:find(", ", 1, true), "never a sentence in a row: " .. x.text)
+    for _, b3 in ipairs(p.boxes(3)) do H.ok(x.right ~= tostring(b3[2]), "and never what a box says already: " .. b3[1]) end
+  end
+  _G.BiSMemoriesDB.log = {}
+  H.ok(#p.rows(3) == 0, "an empty year: no rows")
+  _G.BiSMemoriesDB.log, T = keepLog, keepClock
+  H.ok(p.keys(3)[1] == nil and p.big(3).word == "THE YEAR PAGE", "YEAR: one door to the journal")
   -- YEAR, SETTINGS
   H.ok(pcall(p.rows, 3) and pcall(p.boxes, 3), "YEAR: no error")
+  H.ok(p.settings == "BiSMemories:memories" and p.setTab and handed and handed[1].key == "memories" and handed[1].app() == def.id and #handed[1].rows() == #p.rows(4), "its settings stand behind the phone's own SETTINGS")
   local s4 = p.rows(4)
   local lv
   for _, x in ipairs(s4) do if x.text == "Level ups" then lv = x end end

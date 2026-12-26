@@ -30,7 +30,7 @@ You killed Ragnaros for the first time. Somewhere in a folder of eleven hundred 
 - Levelling up
 - A boss: your first kill, and every kill that's your fastest yet
 - Loot of epic quality or better, an achievement, going exalted
-- A death worth keeping: killed by a player or one of your BiS Tools rivals, the first time each boss kills you, your first death. In a battleground only a rival's kill counts.
+- A death worth keeping: killed by a player or one of your BiS>OS rivals, the first time each boss kills you, your first death. In a battleground only a rival's kill counts.
 - A duel won, a place you've never been, your first mount, learning to ride
 - Your biggest win at a BiS Gamba table
 - One candid shot a week, at a random moment
@@ -58,7 +58,7 @@ Search for a zone, a boss, an item or a friend's name, or click a count to see o
 
 `/bism journal` opens a jetliner cockpit: two black glass screens, each doing one job in big, easy type. Keys along the top (MEMORIES, MAP, YEAR, and CHARACTER for this one or all of them), six memories a page on the left like a flight computer, and the one you pick on the right: a postcard of you in 3D, in what you wore that moment, with the boss you killed lying at your feet, then where, level, who was with you and how long the fight took.
 
-- **Who was there.** Every picture keeps your group. Click a name to whisper them, invite them again, or add them as a friend or a BiS Tools pal (outside instances).
+- **Who was there.** Every picture keeps your group. Click a name to whisper them, invite them again, or add them as a friend or a BiS>OS pal (outside instances).
 - **The map.** Every picture as a pin where it was taken. Zoom with the mouse wheel (1x to 16x) and drag to move; pins close together become one box with a count until you zoom in. On the game's world map, each memory can be a pin: a camera viewfinder, four corners in the memory's colour with nothing in the middle, so the quest marker or road under it stays in plain sight. Pins start off - `/bism pins mine` turns them on.
 - **On this day.** Once a day: what happened a year ago today.
 - **The year.** Levels, first kills, new places. `/bism year`.

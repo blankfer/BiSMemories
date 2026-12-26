@@ -33,7 +33,15 @@
 --     npc    = 11502,                                 -- the creature it was about (a boss, a killer)
 --     killer = "Neg Crotic", secs = 250,              -- a death's killer; a boss fight's length
 --     -- since version 3 (8 Nov 2026), when the asking addon said so (TakeMemory's extra):
---     display = 7970 }                                -- the creature's model (a display id)
+--     display = 7970,                                 -- the creature's model (a display id)
+--     -- since version 6 (23 Dec 2026), for a replay; every part missing when the client did not say:
+--     stage = { v = 1,
+--               face = 1.23,                           -- the way the player looked (radians, 0 = north, + = left; none in a dungeon)
+--               inst = 289,                            -- the dungeon's map id
+--               sex = 3, form = 2, mount = true,       -- 2 man, 3 woman; the shapeshift slot; mounted
+--               hour = 21,                             -- the game's clock
+--               who = 3057, whoName = "...",           -- the creature dealt with (its window open, else the target)
+--               cast = { { r = "Tauren", s = 2, x = 0.5, y = 0.3 }, ... } } }   -- one per name in `with`; x, y on `map`
 --
 -- KINDS since version 2: "first" (a mount, riding), "gamba" (your biggest BiS Gamba win), "group"
 -- (a group photo) - beside levelup, boss, loot, achievement, death, duel, zone, exalted, candid.
@@ -111,7 +119,7 @@
 --------------------------------------------------------------------------------
 local _, ns = ...
 
-local API = { major = 1, version = 5 }
+local API = { major = 1, version = 6 }
 BiSMemoriesAPI = API
 
 local EVENTS = { BiSMemories_Taken = true }

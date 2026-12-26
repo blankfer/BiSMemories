@@ -9,7 +9,8 @@ Read ../_bisdev/CLAUDE.md first.
   from the TOC, `ns.Print`, `BiSMemoriesDB` defaults, the shared BiS channel booted with its off switch saved,
   and `/bism` (alias `/memories`, the old name, since 12 Oct 2026) - the real commands live in `Core/Slash.lua`.
 - `Core/Memories.lua`: the camera - triggers (`M.TRIGGERS`, plain words `M.Word`), `M.Shoot` (each note
-  carries the character, class/race, map spot `M.Spot`, gear ids `M.Gear`, and extras: npc, killer, secs),
+  carries the character, class/race, map spot `M.Spot`, gear ids `M.Gear`, the stage directions `M.Stage` (23 Dec 2026: facing, who you dealt
+  with, the group's races and places - for a replay that is not built yet; API 6), and extras: npc, killer, secs),
   clean shots (`M.Clean`: UIParent FADED - SetUIVisibility is protected; plus the STRAY windows that ignore their parent's
   alpha - `M.strays`, found by one login sweep `M.StraySweep` and a tripwire `M.Tripwire` on each widget type's shared
   SetIgnoreParentAlpha, faded by `M.StraysOut` / back by `M.StraysBack`; `/bism probe stray`), HDR-safe shots (27 Nov,
@@ -144,8 +145,8 @@ Read ../_bisdev/CLAUDE.md first.
   (Memories.lua) = 0.10.1's values, written once into an EXISTING save by `ns.Forever10` (Init.lua, before `db()`;
   stamp `forever10`). A per-character mirror alone counts as existing. A setting added AFTER 1.0 goes in `ns.ADDED`
   ({ stamp, values }) and is written into every save, new and existing, once (`ns.WriteAdded`, right after Forever10).
-- `Libs/`: embedded `BiSTheme/Console.lua`, `Options.lua`, `Minimap.lua`, `Settings.lua` and `LibBiSComm-1.0` — copies, see
-  `../_bisdev/CLAUDE.md`. Since 0.9.0 also `LibStub`, `CallbackHandler-1.0`, `HereBeDragons` (BSD), BiS
+- `Libs/BiSKit/`: THE ONE LIBRARY (25 Dec 2026), parts look, minimap, talk; written by `../BiSTheme/dev/kit.py put BiSMemories`,
+  never by hand. The phone is BiS>OS's, not in here. Since 0.9.0 also in `Libs/`: `LibStub`, `CallbackHandler-1.0`, `HereBeDragons` (BSD), BiS
   Tools' copies byte for byte - `Libs/THIRD-PARTY.txt`. The suites compile HereBeDragons, never run it.
 - `dev/tests.lua`: headless suite on `dev/kit.lua` (Nebbinator's strict harness, verbatim). Loads the TOC's
   files in order, fails on any global not in `ALLOWED`. `dev/theme.lua`: the palette law.
