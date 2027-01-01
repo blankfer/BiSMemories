@@ -1667,7 +1667,8 @@ end
 --- gear - as kind "manual" ("By hand"), detail "manual snapshot". Key Bindings > BiS>Keybinds (Bindings.xml), the
 --- journal's SNAP key, `/bism now`. The usual gap between shots holds (a key mashed is one picture).
 M.SNAP_WORD = "manual snapshot"
-M.SNAP_BIND = "BISMEMORIES_SNAPSHOT"
+M.SNAP_BIND = "Memories: snapshot (with its note)"
+M.SNAP_OLD = "BISMEMORIES_SNAPSHOT"     -- (its name before 1 Jan 2027; the library moves a key from it)
 function M.Snapshot()
   local e, why = M.Shoot("manual", M.SNAP_WORD)
   if e then ns.Print("snapshot, with its note - %s", ns.T.text("muted", e.zone or "?"))
@@ -1676,11 +1677,11 @@ function M.Snapshot()
 end
 --- The key it is bound to, as the game names it ("F11"), or nil.
 function M.SnapKey()
-  local k = GetBindingKey and GetBindingKey(M.SNAP_BIND)
+  local k = GetBindingKey and (GetBindingKey(M.SNAP_BIND) or GetBindingKey(M.SNAP_OLD))
   return (type(k) == "string" and k ~= "") and k or nil
 end
 _G.BINDING_HEADER_BISMEMORIES = "BiS> Memories"
-_G["BINDING_NAME_" .. M.SNAP_BIND] = "Memories: snapshot (with its note)"
+if BiSTheme and BiSTheme.Keys then BiSTheme.Keys("BiSMemories", { { key = M.SNAP_BIND, old = M.SNAP_OLD } }) end
 _G.BiSMemories_Snapshot = function() M.Snapshot() end
 
 --- "BLOCKED" NOTES (13 Nov 2026, a player on a gamepad). The client's "blocked from an action only available to the

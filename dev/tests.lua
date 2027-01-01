@@ -18,7 +18,7 @@ local ALLOWED = {
     -- 8 Nov 2026: the Clipper Lounge, the full screen (named: Escape closes it)
     BiSMemoriesLounge = true,
     -- 11 Dec 2026: the snapshot key (Bindings.xml calls the function; the game reads the two names)
-    BiSMemories_Snapshot = true, BINDING_HEADER_BISMEMORIES = true, BINDING_NAME_BISMEMORIES_SNAPSHOT = true,
+    BiSMemories_Snapshot = true, BINDING_HEADER_BISMEMORIES = true,
     -- 8 Nov 2026: the share card (named: Escape puts it away)
     BiSMemoriesShare = true,
     -- the third-party map libs (Libs/THIRD-PARTY.txt): LibStub's one global, the pins' show flags
@@ -4874,7 +4874,7 @@ end)()
   _G.GetTime = function() clock = clock + 100 return clock end
   _G.Screenshot = function() shots = shots + 1 end
   _G.C_Timer = { After = function(_, fn) q[#q + 1] = fn end }
-  _G.GetBindingKey = function(name) if name == "BISMEMORIES_SNAPSHOT" then return bound end return nil end
+  _G.GetBindingKey = function(name) if name == M.SNAP_BIND then return bound end return nil end
   d.gap, d.delay = 0, 0
   H.cvars.HDROutput = "0"
   local function run() local t = q q = {} for _, fn in ipairs(t) do fn() end end
@@ -4882,9 +4882,9 @@ end)()
   local fh = io.open("Bindings.xml", "rb")
   local xml = fh and fh:read("*a") or ""
   if fh then fh:close() end
-  H.ok(xml:find('name="BISMEMORIES_SNAPSHOT"', 1, true) and xml:find('category="BiS&gt;Keybinds"', 1, true)
+  H.ok(xml:find('name="' .. M.SNAP_BIND .. '"', 1, true) and xml:find('name="BISMEMORIES_SNAPSHOT" hidden="true"', 1, true) and xml:find('category="BiS&gt;Keybinds"', 1, true)
        and xml:find("BiSMemories_Snapshot()", 1, true), "Bindings.xml: the snapshot key, in BiS>Keybinds")
-  H.ok(type(_G.BiSMemories_Snapshot) == "function" and _G.BINDING_NAME_BISMEMORIES_SNAPSHOT
+  H.ok(type(_G.BiSMemories_Snapshot) == "function" and _G.BINDING_NAME_BISMEMORIES_SNAPSHOT == nil
        and _G.BINDING_HEADER_BISMEMORIES, "its function, and its name in Key Bindings")
 
   local n0 = #M.Log()
