@@ -36,7 +36,7 @@ You killed Ragnaros for the first time. Somewhere in a folder of eleven hundred 
 - A duel won, a place you've never been, your first mount, learning to ride
 - Your biggest win at a BiS Gamba table
 - One candid shot a week, at a random moment
-- Your own press: the snapshot key takes a picture and asks for a note. It is in the game's key bindings under BiS>, and on the journal
+- Your own press: the snapshot key takes a picture and writes down where you were and what was going on. It is in the game's key bindings under BiS>, and on the journal
 
 Every one is a switch in the options. A new install starts with the big moments only - level ups, first kills, achievements, firsts - and no sound; switch the rest on whenever you like. Already using BiS Memories? Every switch you had stays exactly as it was. The interface hides for the instant of the shot, so the picture is the game, not your bars.
 
