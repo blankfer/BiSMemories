@@ -1,4 +1,4 @@
-# BiS Memories — CurseForge page text (1.1.0)
+# BiS Memories — CurseForge page text (1.3.0)
 
 Paste everything below the line into the project description
 (CurseForge → BiS>Memories, project 1701857 → Edit → Description), in the Markdown editor.
@@ -16,6 +16,7 @@ blurred): `C:\Users\arnol\Pictures\BiS-CF\2026-11-09\memories-*.jpg`.
 In the house voice (`_bisdev/docs/voice.md`): the opener talks; lists and tables stay flat.
 11 Dec 2026, for the next release (not on the live page yet - Arn: "dont release yet"): "Your album" gains every
 account + the character picker; "Share cards" gains the album's SHARE (any picture, feed sizes, two looks).
+31 Dec 2026, 1.3.0: class quests, the nameplates of who was there, your own snapshot key, the shared card's names, the headset on the minimap.
 
 ---
 
@@ -29,18 +30,20 @@ You killed Ragnaros for the first time. Somewhere in a folder of eleven hundred 
 
 - Levelling up
 - A boss: your first kill, and every kill that's your fastest yet
+- Your class quests, and every attunement and dungeon key
 - Loot of epic quality or better, an achievement, going exalted
 - A death worth keeping: killed by a player or one of your BiS>OS rivals, the first time each boss kills you, your first death. In a battleground only a rival's kill counts.
 - A duel won, a place you've never been, your first mount, learning to ride
 - Your biggest win at a BiS Gamba table
 - One candid shot a week, at a random moment
+- Your own press: the snapshot key takes a picture and asks for a note. It is in the game's key bindings under BiS>, and on the journal
 
 Every one is a switch in the options. A new install starts with the big moments only - level ups, first kills, achievements, firsts - and no sound; switch the rest on whenever you like. Already using BiS Memories? Every switch you had stays exactly as it was. The interface hides for the instant of the shot, so the picture is the game, not your bars.
 
 ## Options
 
 - **Esc > Options > AddOns > BiS> > Memories** is a full-page dashboard: every section down the left - the camera, milestones, bosses, loot, deaths, out in the world, group photos, the journal, world-map pins, the album page - and its settings big and readable on the right. Every BiS addon you have is listed under **BiS>**.
-- **The minimap button**, the same as every BiS addon: left-click opens the journal, right-click opens the options window (right-click again closes it).
+- **The minimap button**, the same as every BiS addon: a headset. Left-click opens the journal, right-click opens the options window (right-click again closes it).
 
 ## Your album
 
@@ -58,7 +61,7 @@ Search for a zone, a boss, an item or a friend's name, or click a count to see o
 
 `/bism journal` opens a jetliner cockpit: two black glass screens, each doing one job in big, easy type. Keys along the top (MEMORIES, MAP, YEAR, and CHARACTER for this one or all of them), six memories a page on the left like a flight computer, and the one you pick on the right: a postcard of you in 3D, in what you wore that moment, with the boss you killed lying at your feet, then where, level, who was with you and how long the fight took.
 
-- **Who was there.** Every picture keeps your group. Click a name to whisper them, invite them again, or add them as a friend or a BiS>OS pal (outside instances).
+- **Who was there.** Every picture keeps your group. On a boss kill's postcard everybody has a nameplate at their feet, who stood and who fell, yours filled in your class color. Click a name to whisper them, invite them again, or add them as a friend or a BiS>OS pal (outside instances).
 - **The map.** Every picture as a pin where it was taken. Zoom with the mouse wheel (1x to 16x) and drag to move; pins close together become one box with a count until you zoom in. On the game's world map, each memory can be a pin: a camera viewfinder, four corners in the memory's colour with nothing in the middle, so the quest marker or road under it stays in plain sight. Pins start off - `/bism pins mine` turns them on.
 - **On this day.** Once a day: what happened a year ago today.
 - **The year.** Levels, first kills, new places. `/bism year`.
@@ -79,7 +82,7 @@ Press SHARE (or `/bism share`) and for a moment the whole screen becomes that me
 
 **Names are hidden from the start**: you show as your class, your party as "4 friends: rogue, hunter, druid, mage". The NAMES key in the lounge flips them on.
 
-**Any picture, sized for posting.** Open any picture in the album and press SHARE. Your screenshot stays whole, even an ultrawide one, and the empty bands around it become the card: what happened, where, when and who. Pick a look, **Boarding pass** or **Clean** (your own picture blurred behind white type), and a size: 4:5 for Instagram and Facebook, 1:1, 16:9 for X and Discord, or 9:16 for stories. Then SAVE IMAGE or COPY. Your group's names stay hidden unless you tick them.
+**Any picture, sized for posting.** Open any picture in the album and press SHARE. Your screenshot stays whole, even an ultrawide one, and the empty bands around it become the card: what happened, where, when and who. Pick a look, **Boarding pass** or **Clean** (your own picture blurred behind white type), and a size: 4:5 for Instagram and Facebook, 1:1, 16:9 for X and Discord, or 9:16 for stories. Then SAVE IMAGE or COPY. Your group's names stay hidden unless you tick them. Then they stand in class colors, sorted by role, with your guild if you like.
 
 ## Commands
 
