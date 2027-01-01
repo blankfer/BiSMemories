@@ -1,5 +1,9 @@
 <Bindings>
-	<Binding name="BISMEMORIES_SNAPSHOT" header="BISMEMORIES" category="BiS&gt;Keybinds">
+	<!-- a key's name IS its readable text (a name as a Lua global taints the game's page); the old name stays, hidden -->
+	<Binding name="Memories: snapshot (with its note)" header="BISMEMORIES" category="BiS&gt;Keybinds">
+		BiSMemories_Snapshot()
+	</Binding>
+	<Binding name="BISMEMORIES_SNAPSHOT" hidden="true">
 		BiSMemories_Snapshot()
 	</Binding>
 </Bindings>
