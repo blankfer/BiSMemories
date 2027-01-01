@@ -30,19 +30,21 @@ local function HBD() return LibStub and LibStub("HereBeDragons-Pins-2.0", true) 
 
 --- UNDER THE QUEST PINS (Arn, 6 Nov 2026, a memory square sitting on a quest's "!": "sometime the memeories blocks
 --- quest stuff on the map"). The library puts every pin on the map's AREA_POI level, beside the quest pins, and the
---- last one drawn wins the mouse. Ours get their OWN level, just above the map's art (the explored-area layer) and
---- under every quest and point of interest - the way OpenMap and EllesmereUI layer theirs on Forever. Made once a
---- session; a map that refuses it keeps the library's level (nil). P.layer: nil = not tried, false = refused.
-P.LAYER = "PIN_FRAME_LEVEL_BISMEMORIES"
+--- last one drawn wins the mouse. Ours go on a level of the GAME'S OWN list that stands above the map's art and under
+--- every quest, point of interest, flight point and dungeon door, and that nothing on Forever uses: the dig sites'.
+--- NEVER A LEVEL OF OUR OWN (30 Dec 2026, live: "AddOn 'BiSMemories' tried to call the protected function
+--- 'Frame:SetPropagateMouseClicks()'", the world map opened in a fight): adding one writes new numbers into the game's
+--- other levels, and every pin of the game that reads its number afterwards is ours in the game's eyes. OpenMap does
+--- the same and was blamed the same morning. Here nothing is written, only looked up. A map without it keeps the
+--- library's level (nil).
+P.LAYER = "PIN_FRAME_LEVEL_DIG_SITE"
 function P.Layer()
   if P.layer ~= nil then return P.layer or nil end
   local wm = _G.WorldMapFrame
   if not (wm and wm.GetPinFrameLevelsManager) then return nil end      -- the map not loaded yet: try next time
   local ok, fl = pcall(wm.GetPinFrameLevelsManager, wm)
-  if not (ok and type(fl) == "table" and fl.InsertFrameLevelAbove and fl.GetValidFrameLevel) then return nil end
-  local made = pcall(fl.InsertFrameLevelAbove, fl, P.LAYER, "PIN_FRAME_LEVEL_MAP_EXPLORATION")
-  made = made and pcall(fl.GetValidFrameLevel, fl, P.LAYER)
-  P.layer = made and P.LAYER or false
+  if not (ok and type(fl) == "table" and type(fl.definitions) == "table") then return nil end
+  P.layer = fl.definitions[P.LAYER] and P.LAYER or false               -- (one it does not know would put us under the map's art)
   return P.layer or nil
 end
 
@@ -172,6 +174,6 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("ADDON_LOADED")
 f:SetScript("OnEvent", function(_, event, name)
   if event == "PLAYER_LOGIN" then return P.Update() end
-  -- the map loads after login on some clients: then the layer is made and the pins moved onto it
+  -- the map loads after login on some clients: then the layer is known and the pins moved onto it
   if name == "Blizzard_WorldMap" and P.layer == nil then P.Update() end
 end)

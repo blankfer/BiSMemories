@@ -1808,41 +1808,39 @@ end
     NS.Pins.Update()
   end
   -- UNDER THE QUEST PINS (Arn, 6 Nov, a map with a memory square on a quest's "!": "sometime the memeories blocks
-  -- quest stuff on the map"). The library puts every pin on AREA_POI, beside the quest pins; ours get their own
-  -- layer just above the map's art. The client's pin manager, as it behaves: a level type it does not know is an
-  -- error, and a new one goes in above one it knows.
+  -- quest stuff on the map"). The library puts every pin on AREA_POI, beside the quest pins; ours stand on a level of the
+  -- game's own just above the map's art. AND THE GAME'S LIST IS ONLY READ (30 Dec, live: the map opened in a fight, "BiSMemories
+  -- tried to call the protected function SetPropagateMouseClicks"): one number of ours in it and its own pins are blamed on us.
   do
-    local order = { "PIN_FRAME_LEVEL_MAP_EXPLORATION", "PIN_FRAME_LEVEL_AREA_POI", "PIN_FRAME_LEVEL_ACTIVE_QUEST" }
-    local fl = {}
-    function fl:GetValidFrameLevel(kind)
-      for i, k in ipairs(order) do if k == kind then return 100 + i * 10 end end
-      error("unknown pin frame level type " .. tostring(kind), 2)
-    end
-    function fl:InsertFrameLevelAbove(kind, above)
-      for i, k in ipairs(order) do
-        if k == above then table.insert(order, i + 1, kind) return end
+    local order = { "PIN_FRAME_LEVEL_MAP_EXPLORATION", "PIN_FRAME_LEVEL_DIG_SITE", "PIN_FRAME_LEVEL_DUNGEON_ENTRANCE", "PIN_FRAME_LEVEL_AREA_POI", "PIN_FRAME_LEVEL_ACTIVE_QUEST" }
+    local touched = 0
+    local function manager(kinds)
+      local real = {}
+      for i, k in ipairs(kinds) do
+        local def = { startLevel = 2000 + i, range = 1 }
+        real[k] = setmetatable({}, { __index = def, __newindex = function() touched = touched + 1 end })
       end
-      error("no such level to insert above: " .. tostring(above), 2)
+      local fl = { definitions = setmetatable({}, { __index = real, __newindex = function() touched = touched + 1 end }) }
+      for _, m in ipairs({ "AddFrameLevel", "InsertFrameLevelAbove", "InsertFrameLevelBelow", "SetOverride", "ClearOverride" }) do fl[m] = function() touched = touched + 1 return true end end
+      return fl
     end
-    local keepWM = _G.WorldMapFrame
+    local keepWM, fl = _G.WorldMapFrame, manager(order)
     _G.WorldMapFrame = { GetPinFrameLevelsManager = function() return fl end }
     NS.Pins.layer = nil
     NS.Pins.Update()
     local lv
     for _, p in pairs(PINS.world) do lv = p.level end
-    H.eq(lv, "PIN_FRAME_LEVEL_BISMEMORIES", "pins go on their own layer")
-    H.ok(fl:GetValidFrameLevel(lv) > fl:GetValidFrameLevel("PIN_FRAME_LEVEL_MAP_EXPLORATION")
-         and fl:GetValidFrameLevel(lv) < fl:GetValidFrameLevel("PIN_FRAME_LEVEL_AREA_POI"),
-         "above the map's art, under every quest and point of interest")
+    local at = lv and fl.definitions[lv]
+    H.ok(at and at.startLevel > fl.definitions.PIN_FRAME_LEVEL_MAP_EXPLORATION.startLevel
+         and at.startLevel < fl.definitions.PIN_FRAME_LEVEL_DUNGEON_ENTRANCE.startLevel,
+         "above the map's art, under every door, quest and point of interest")
     NS.Pins.Update()
-    local n2 = 0
-    for _, k in ipairs(order) do if k == lv then n2 = n2 + 1 end end
-    H.eq(n2, 1, "the layer is made once a session, not once per update")
-    -- a client whose manager refuses: the library's own level, the pins still there
-    function fl:InsertFrameLevelAbove() error("refused") end
-    order = { "PIN_FRAME_LEVEL_AREA_POI" }
+    H.eq(touched, 0, "the game's own list of levels is never written to")
+    -- a client that does not know the level: the library's own, the pins still there
+    fl = manager({ "PIN_FRAME_LEVEL_AREA_POI" })
     NS.Pins.layer = nil
-    H.eq(NS.Pins.Update(), 2, "a map that will not take a new layer: the pins still go up")
+    H.eq(NS.Pins.Update(), 2, "a map without that level: the pins still go up")
+    lv = nil
     for _, p in pairs(PINS.world) do lv = p.level end
     H.eq(lv, nil, "on the library's default level")
     _G.WorldMapFrame = keepWM
@@ -4942,7 +4940,7 @@ end)()
   local RAID = { -- raid1 is you
     { name = "Kumlust", class = "SHAMAN", role = "HEALER" },
     { name = "Bigdave", class = "WARRIOR", role = "NONE", flag = "MAINTANK" },
-    { name = "Haden", class = "PRIEST", role = "HEALER" },
+    { name = "Perrin", class = "PRIEST", role = "HEALER" },
     { name = "Rai", class = "ROGUE", role = "NONE" },
   }
   local function idx(u) return tonumber(u:match("^raid(%d+)$")) end
@@ -4955,10 +4953,10 @@ end)()
   _G.UnitGroupRolesAssigned = function(u) local r = u == "player" and RAID[1] or RAID[idx(u) or 0] return r and r.role or "NONE" end
   _G.GetRaidRosterInfo = function(i) local r = RAID[i] if not r then return nil end
     return r.name, 0, 1, 60, r.class, r.class, "Zone", true, false, r.flag, false, r.role end
-  _G.GetGuildInfo = function() return "Heathens", "Raider", 3 end
+  _G.GetGuildInfo = function() return "Lanterns", "Raider", 3 end
 
   local e = M.Shoot("manual", "roles")
-  H.ok(e and e.guild == "Heathens", "the note keeps your guild", tostring(e and e.guild))
+  H.ok(e and e.guild == "Lanterns", "the note keeps your guild", tostring(e and e.guild))
   H.eq(e.role, "HEALER", "and your own role")
   H.ok(e.with[1] == "Bigdave" and e.withRole[1] == "TANK", "a raid's main tank is a tank (no role set)", tostring(e.withRole[1]))
   H.ok(e.withRole[2] == "HEALER" and e.withRole[3] == false, "a set role kept; none set = false, never a guess from the class")

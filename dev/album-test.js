@@ -113,11 +113,11 @@ ok(lvl.title === "Level 2" && lvl.kind === "LEVEL UP" && lvl.zone === "Zephras I
    lvl.who === "Innervate" && lvl.date === "6 DEC 2026" && lvl.time === "10:26" && lvl.code === "LVL 2" && lvl.crew === "",
    "share words: a level up", JSON.stringify(lvl));
 const bossNote = { reason: "boss", detail: "first kill: Houndmaster Grebmar", zone: "Blackrock Depths - Halls of the Law", level: "52",
-  char: "Chainheal-CAMWOW US1 Realm 2 PvP", with: ["Obeo Blooz", "Exus Vekrah", "Gay Pink", "Binge Worthy"] };
+  char: "Chainheal-CAMWOW US1 Realm 2 PvP", with: ["Dorrin Ashby", "Kestra Vane", "Oswin Thalgrim", "Caelith Dawnmere"] };
 const hid = sctx.shareWords({ at, note: bossNote }, false), shown = sctx.shareWords({ at, note: bossNote }, true);
 ok(hid.crew === "with 4 friends" && hid.who === "Chainheal", "names hidden by default: a count, and your own name without the realm");
-ok(shown.crew.indexOf("Obeo Blooz") > 0, "ticked: the names");
-ok(!JSON.stringify(hid).includes("Obeo"), "hidden means nowhere on the card");
+ok(shown.crew.indexOf("Dorrin Ashby") > 0, "ticked: the names");
+ok(!JSON.stringify(hid).includes("Dorrin"), "hidden means nowhere on the card");
 // SHOW (12 Dec 2026): each line on or off; the guild only from a note that kept one
 const gNote = Object.assign({}, bossNote, { guild: "Example Guild" });
 const allOn = sctx.shareWords({ at, note: gNote }, false), none = sctx.shareWords({ at, note: gNote }, true, { guild: false, level: false, date: false, group: false });
@@ -125,11 +125,11 @@ ok(allOn.guild === "Example Guild" && sctx.shareYou(allOn) === "Chainheal <Examp
 ok(sctx.shareWords({ at, note: bossNote }, false).guild === "" && sctx.shareYou(hid) === "Chainheal", "no guild kept: just the name");
 ok(none.guild === "" && none.level === "" && none.date === "" && none.time === "" && none.crew === "" && none.code === "BOS",
    "SHOW all off: no guild, level, date or group - not even with names ticked", JSON.stringify(none));
-ok(!JSON.stringify(none).includes("Obeo") && none.title && none.zone, "and the title and place stay");
+ok(!JSON.stringify(none).includes("Dorrin") && none.title && none.zone, "and the title and place stay");
 
 // WHO DID WHAT (12 Dec 2026, Arn picked B: role rows). The note's lists, both ways the game writes them: the account file
 // (one per line) and a character's copy (one line, after copyText). Real classes from his Scholomance note.
-const acctBlock = '{\n["with"] = {\n"Marenar Vl",\n"Zoltraak Qual",\n"Sahreli Il",\n"Bigdave Bigdave",\n},\n["withClass"] = {\n"PALADIN",\n"MAGE",\n"WARRIOR",\n"WARLOCK",\n},\n' +
+const acctBlock = '{\n["with"] = {\n"Hester Quill",\n"Elspeth Crane",\n"Ivo Larkspur",\n"Petra Dunmore",\n},\n["withClass"] = {\n"PALADIN",\n"MAGE",\n"WARRIOR",\n"WARLOCK",\n},\n' +
   '["withRole"] = {\nfalse,\n"DAMAGER",\n"TANK",\nfalse,\n},\n["class"] = "SHAMAN",\n["char"] = "Chainheal-",\n["role"] = "HEALER",\n["guild"] = "Example Guild",\n["file"] = "WoWScrnShot_121126_134235",\n},';
 const fromAcct = ctx.readNotes(acctBlock)["WoWScrnShot_121126_134235"];
 ok(JSON.stringify(fromAcct.withClass) === '["PALADIN","MAGE","WARRIOR","WARLOCK"]' && JSON.stringify(fromAcct.withRole) === '[false,"DAMAGER","TANK",false]',
@@ -171,7 +171,7 @@ ok(fromAcct.class === "SHAMAN" && ctx.readNotes('{["withClass"]={"MAGE"},["file"
    "withClass is not mistaken for your own class");
 const team = sctx.shareWords({ at, note: fromAcct }, true).team, rows = sctx.shareTeamRows(team);
 ok(rows.map(r => r.label + ":" + r.people.map(p => p.name).join("/")).join(" ") ===
-   "TANK:Sahreli Il HEAL:Chainheal DPS:Zoltraak Qual GROUP:Marenar Vl/Bigdave Bigdave",
+   "TANK:Ivo Larkspur HEAL:Chainheal DPS:Elspeth Crane GROUP:Hester Quill/Petra Dunmore",
    "rows by role: tank, heal (you), dps, and GROUP for no role - never a guess", JSON.stringify(rows.map(r => r.label)));
 const oldTeam = sctx.shareWords({ at, note: Object.assign({}, fromAcct, { withRole: null, role: null }) }, true).team;
 const oldRows = sctx.shareTeamRows(oldTeam);
@@ -191,9 +191,9 @@ const NOTES = [["level up", { at, note: { reason: "levelup", detail: "level 2", 
   ["boss + crew", { at, note: bossNote }], ["long words", LONG],
   // Arn's card, 12 Dec 2026 ("does not wrap text neat, too cutt off"): a raid death, all 19 names shown, a guild
   ["raid death, 19 names", { at, note: { reason: "death", detail: "died fighting Bandalar, Summit Guardian", zone: "The Rootspire",
-    level: "60", char: "Chainheal-", guild: "Example Guild", with: ["Haden Gorefury", "Rai Shanks", "Yuzu Hime", "Tzedek Heltain", "East Coast",
-    "Bloodbow Whk", "Tri Aric", "Grux Deadeye", "Ariarie Tempest", "Zoltraak Qual", "Manevan First", "Babe Dole", "Kiiz Cristo",
-    "Berry Great", "Old Magus", "Stupidpriest Floortank", "Hav Low", "Forge Hammer", "Frankadank Sithlord"] } }]];
+    level: "60", char: "Chainheal-", guild: "Example Guild", with: ["Perrin Holloway", "Hollis Greer", "Wilma Thorne", "Orla Finch", "Grisela Holt",
+    "Bram Tully", "Osric Penrose", "Tamsin Reed", "Jorun Blackmoor", "Elspeth Crane", "Corwin Hale", "Maren Stroud", "Alric Fenn",
+    "Linnet Moss", "Old Magus", "Garrick Wren", "Isolde Marsh", "Edda Rook", "Fenwick Sorrel"] } }]];
 // the raid's real classes (his Hyjal note, 10 Dec) and roles as a note from 12 Dec would keep them: role rows in every layout
 Object.assign(NOTES[3][1].note, { class: "SHAMAN", role: "HEALER",
   withClass: ["WARRIOR", "DRUID", "WARRIOR", "PALADIN", "WARLOCK", "HUNTER", "WARRIOR", "HUNTER", "ROGUE", "MAGE", "DRUID", "MAGE",
@@ -220,7 +220,7 @@ for (const look of Object.keys(sctx.SHARE_DRAW)) for (const z of sctx.SHARE_SIZE
     WHOLE[what].forEach(wd => ok(all.indexOf(wd) >= 0, name + ": '" + wd + "' wrapped whole, not cut", all.slice(0, 160)));
     // feed and story hold the whole raid; a square holds what fits and says how many more ("+N more"), never cuts silently
     if (look === "clean" && what === "raid death, 19 names")
-      ok(all.indexOf("Frankadank Sithlord") >= 0 || (z.key === "square" && /\+\d+ more/.test(all)),
+      ok(all.indexOf("Fenwick Sorrel") >= 0 || (z.key === "square" && /\+\d+ more/.test(all)),
          name + ": all 19 names fit" + (z.key === "square" ? " (or +N more)" : ""), all.slice(-120));
   }
   // EVERY ONE COUNTED: the tags on the card + the "+N more" = the group + you, on every card that shows the team

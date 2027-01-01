@@ -1,5 +1,20 @@
 # BiSMemories
 
+## 1.3.0
+
+- **Class quests are memories.** A picture when you finish one, and one for each attunement and dungeon key.
+- **Who was there.** The postcard of a boss kill has nameplates at everybody's feet, who stood and who fell. Yours is filled in your class color.
+- **Share any picture** from the album or the journal, at the size a feed wants, in two looks: a boarding pass, or clean. Names stand in class colors, sorted by role, with your guild if you like.
+- **Your own snapshot key.** A picture with a note, in BiS>Keybinds and on the journal.
+- **SAVE IMAGE in the album works** after you pick the folder once. The path is already on your clipboard.
+- **The album shows both accounts** if you play two.
+- **One memory for each boss that kills you,** not one for every wipe.
+- **The notebook holds 1000 notes,** and pictures that had lost their caption have it back.
+- **Its pages on the BiS>OS phone fit** at every text size.
+- **Fixed: the map could complain in a fight** ("blocked") because of our pins.
+- **A minimap button you can tell apart:** a headset.
+- Thanks to [emilien-puget](https://github.com/emilien-puget), who spotted Forever's realm change splitting characters in two and sent a fix. That brought it to our attention, and it was fixed in 1.1.3.
+
 ## 1.2.1
 
 - **Shares the new raid loot recorder's notes** (the BiS library every BiS addon carries). No BiS addon sends where you are any more.
