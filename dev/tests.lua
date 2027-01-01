@@ -4953,10 +4953,10 @@ end)()
   _G.UnitGroupRolesAssigned = function(u) local r = u == "player" and RAID[1] or RAID[idx(u) or 0] return r and r.role or "NONE" end
   _G.GetRaidRosterInfo = function(i) local r = RAID[i] if not r then return nil end
     return r.name, 0, 1, 60, r.class, r.class, "Zone", true, false, r.flag, false, r.role end
-  _G.GetGuildInfo = function() return "Heathens", "Raider", 3 end
+  _G.GetGuildInfo = function() return "Lanterns", "Raider", 3 end
 
   local e = M.Shoot("manual", "roles")
-  H.ok(e and e.guild == "Heathens", "the note keeps your guild", tostring(e and e.guild))
+  H.ok(e and e.guild == "Lanterns", "the note keeps your guild", tostring(e and e.guild))
   H.eq(e.role, "HEALER", "and your own role")
   H.ok(e.with[1] == "Bigdave" and e.withRole[1] == "TANK", "a raid's main tank is a tank (no role set)", tostring(e.withRole[1]))
   H.ok(e.withRole[2] == "HEALER" and e.withRole[3] == false, "a set role kept; none set = false, never a guess from the class")
