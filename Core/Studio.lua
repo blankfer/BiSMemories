@@ -39,11 +39,11 @@ function ST.Night()
   return {
     e({ reason = "boss", detail = "first kill: Ragnaros", zone = "Molten Core", level = 60, at = now - 600, secs = 250,
         npc = 11502, display = 11121, role = "HEALER",
-        with = { "Haden Gorefury", "Yuzu Hime", "Tzedek Heltain", "Rai Shanks", "Zoltraak Qual", "Kiiz Cristo" },
+        with = { "Perrin Holloway", "Wilma Thorne", "Orla Finch", "Hollis Greer", "Elspeth Crane", "Alric Fenn" },
         withClass = { "WARRIOR", "WARRIOR", "PALADIN", "ROGUE", "MAGE", "WARLOCK" },
         withRole = { "TANK", "TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER" } }),
     e({ reason = "death", detail = "died fighting Lucifron", zone = "Molten Core", level = 60, at = now - 2400,
-        killer = "Lucifron", npc = 12118, with = { "Haden Gorefury", "Tzedek Heltain" }, withClass = { "WARRIOR", "PALADIN" } }),
+        killer = "Lucifron", npc = 12118, with = { "Perrin Holloway", "Orla Finch" }, withClass = { "WARRIOR", "PALADIN" } }),
     e({ reason = "levelup", detail = "level 60", zone = "Burning Steppes", level = 60, at = now - 3600 * 20 }),
     e({ reason = "classquest", detail = "The Principal Source - turned in", zone = "Scholomance", level = 58,
         at = now - 3600 * 26 }),

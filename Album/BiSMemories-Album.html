@@ -953,7 +953,7 @@ function shareWords(s, names, show) {
         return { name: names ? x : "", cls: c[i] || false, role: r[i] || false }; }))
   };
 }
-// you, as the card names you: "Chainheal <Heathens>"
+// you, as the card names you: "Oswin <Example Guild>"
 function shareYou(t) { return t.who + (t.guild ? " <" + t.guild + ">" : ""); }
 // a word at a size, shrunk until it fits `max` wide - but never below what reads (60%, 12 px): past that it is cut, "..."
 function shareText(ctx, t, x, y, weight, family, size, col, align, max) {

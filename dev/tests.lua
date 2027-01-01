@@ -4940,7 +4940,7 @@ end)()
   local RAID = { -- raid1 is you
     { name = "Kumlust", class = "SHAMAN", role = "HEALER" },
     { name = "Bigdave", class = "WARRIOR", role = "NONE", flag = "MAINTANK" },
-    { name = "Haden", class = "PRIEST", role = "HEALER" },
+    { name = "Perrin", class = "PRIEST", role = "HEALER" },
     { name = "Rai", class = "ROGUE", role = "NONE" },
   }
   local function idx(u) return tonumber(u:match("^raid(%d+)$")) end
